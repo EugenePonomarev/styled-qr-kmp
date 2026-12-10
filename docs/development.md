@@ -1,0 +1,72 @@
+# Build, tests and release
+
+> Part of the [Styled QR KMP documentation](../README.md). Related: [Parity](parity.md) · [README](../README.md).
+
+## Build
+
+Use JDK 17 and Gradle 8.13. The repository includes the Gradle Wrapper:
+
+```bash
+./gradlew \
+  :qrcode-core:jvmTest \
+  :qrcode-core:testDebugUnitTest \
+  :qrcode-core:jsBrowserTest \
+  :qrcode-web:jsBrowserTest \
+  :qrcode-android-view:testDebugUnitTest \
+  :qrcode-compose:assembleDebug
+
+./gradlew \
+  :qrcode-core:apiCheck \
+  :qrcode-android-view:apiCheck \
+  :qrcode-compose:apiCheck \
+  :qrcode-web:verifyJsNpmPackage \
+  :qrcode-web:packJsPackage
+npm --prefix tests/web-typescript test
+./gradlew checkVersionedDocs
+```
+
+The TypeScript consumer installs the packed npm archive into a temporary
+workspace, compiles with strict type checking, and runs API checks against
+the installed package.
+
+Frozen parity fixtures are shared by the core tests, Web tests and TypeScript
+consumer. They cover complete matrices, function and locator markers, and
+encoding/decoding metadata.
+
+Regenerate fixtures with `node scripts/update-qr-parity-fixtures.mjs` only
+when intentionally updating the recorded encoding contract. Build the Web
+package first and review the generated changes. Normal tests and CI do not
+regenerate fixtures.
+
+iOS rendering and Swift interoperability require macOS and Xcode. Run the
+repository's macOS verification job in addition to the checks above.
+
+On macOS with Xcode and an installed iOS simulator, verify the native API with:
+
+```bash
+
+## Release a new version
+
+1. Set `VERSION_NAME` in `gradle.properties`.
+2. Run `./gradlew updateVersionedDocs` to regenerate `README.md`
+   and `StyledQrKmp.podspec`.
+3. Update `CHANGELOG.md` and include the source changes, templates,
+   and generated documentation in a pull request.
+4. Merge after the `Verify` workflow succeeds, then wait for verification
+   of the resulting `main` commit.
+5. Create and push a matching tag, such as the current `VERSION_NAME`,
+   from that verified commit. The tag must not have a `v` prefix.
+
+Pushing the tag starts `.github/workflows/release.yml`:
+
+- `native-ios` builds the XCFramework, checks the Swift API, runs Swift XCTest, creates
+  the GitHub Release, and validates the published CocoaPods artifact.
+- After `native-ios` succeeds, `npm-web` tests and packages the Web adapter
+  and publishes `styled-qr-kmp-web` to npm.
+
+Automatic npm publication requires a Trusted Publisher configured for
+`EugenePonomarev/styled-qr-kmp`, workflow `release.yml`,
+with direct `npm publish` allowed.
+
+JitPack builds the Android/JVM artifacts from the same public tag
+when that version is first requested.
