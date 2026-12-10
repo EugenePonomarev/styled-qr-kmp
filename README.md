@@ -15,7 +15,7 @@
 </p>
 
 **Styled QR codes with a scanability contract:** validated gradients, logo placement
-checked against the Reed–Solomon budget, identical output on Android, iOS and Web.
+checked against the Reed–Solomon budget, equivalent output on Android, iOS and Web.
 **No ZXing, no Google Play services.**
 
 ```kotlin
@@ -44,6 +44,7 @@ val svg = SvgQrRenderer.render(qrCode, style)
    → [Positioning](docs/positioning.md)
 3. **One engine, three platforms.** Android, iOS and Web share the encoder, themes, style
    validation and frozen parity fixtures. Same payload and settings give equivalent output.
+   UI adapters are native per platform; the Compose adapter is Android-only.
    → [Parity contract](docs/parity.md)
 
 ## How it compares
@@ -55,7 +56,7 @@ README*, not a claim of absence. Full table with sources: [docs/comparison.md](d
 | --- | --- | --- | --- | --- |
 | Scanability validation + report | Yes | — | — | — |
 | Runtime dependencies | None (core) | `compose.ui` only | None | Java core |
-| Native UI adapters | View/XML, Compose, UIKit/SwiftUI, Web ES module | Compose Multiplatform | Image bytes (no UI adapters stated) | Intent integration |
+| Native UI adapters | View/XML, Compose (Android), UIKit + SwiftUI example, Web ES module | Compose Multiplatform | Image bytes (no UI adapters stated) | Intent integration |
 | Frozen cross-platform parity fixtures | Yes | — | — | — |
 | Barcode formats | QR | QR, Data Matrix, Aztec, PDF417, 1D family | QR | Many 1D/2D |
 | Camera/image decoding | No (matrix decoder only) | — | — | Yes |
@@ -135,7 +136,7 @@ headroom for the logo. → [docs/scanability.md](docs/scanability.md)
 
 | Topic | Document |
 | --- | --- |
-| Positioning, hooks, honest boundaries (EN/RU) | [docs/positioning.md](docs/positioning.md) |
+| Positioning, hooks, honest boundaries | [docs/positioning.md](docs/positioning.md) |
 | Comparison with QRose, qrcode-kotlin, ZXing | [docs/comparison.md](docs/comparison.md) |
 | Gallery | [docs/gallery.md](docs/gallery.md) |
 | Installation, iOS distribution, quick start, decoding | [docs/installation.md](docs/installation.md) |

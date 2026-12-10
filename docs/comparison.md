@@ -17,7 +17,7 @@ Sources:
 | Capability | Styled QR KMP | QRose | qrcode-kotlin | ZXing |
 | --- | --- | --- | --- | --- |
 | Focus | Styled QR engine + native UI adapters (KMP) | Compose Multiplatform barcode painters | Simple QR images, backend-friendly | Multi-format barcode image processing (Java) |
-| Platforms / UI | Android View/XML + Compose, iOS UIKit/SwiftUI adapter, Web ES module; core also JVM/Node | Compose MP targets (Android, iOS, JVM, macOS, Web badges); encoders for every Kotlin target + Node | KMP: Java, JavaScript, Android, iOS, tvOS; renders image bytes | Java `core`/`javase`; Android Intent integration; many third-party ports |
+| Platforms / UI | Android View/XML + Compose (Android-only), iOS UIKit renderer + SwiftUI example file, Web ES module; core also JVM/Node | Compose MP targets (Android, iOS, JVM, macOS, Web badges); encoders for every Kotlin target + Node | KMP: Java, JavaScript, Android, iOS, tvOS; renders image bytes | Java `core`/`javase`; Android Intent integration; many third-party ports |
 | Runtime dependencies | None for core (no ZXing, no GMS); optional Compose adapter adds AndroidX Compose | `compose.ui` only | None, ~115 KB | Java; no GMS required for `core` |
 | Styling | Square/rounded/circle/diamond modules, 7 shared themes, validated linear gradients, independent finder layers, validated centre logo | Extensible shape DSL, brushes incl. linear gradients, logo (padding/shape/size) | Squares/circles/rounded/custom shapes, colours incl. linear gradients, logo | Not stated in README |
 | Scanability validation + report | Yes: eager gradient/contrast policy, per-block RS logo budget, report API on Kotlin/Swift/Web | — | — | — |
@@ -55,10 +55,15 @@ Sources:
 - A documented scanability contract: eager gradient validation across all reachable
   interpolation colours, module-aligned logo placement checked against the Reed–Solomon
   budget of each affected block, and a scanability report API on all three platforms.
+- A public scanability report API on all three platforms (`analyzeScanability`,
+  `StyledQrScanabilityAnalyzer`, `analyzeStyledQrScanability`) returning errors, warnings and
+  measurements — pixels per module, contrast and Reed–Solomon headroom for the logo — before
+  rendering.
 - One shared engine with frozen parity fixtures consumed by Android/JVM, Web and TypeScript
   tests, plus explicit output geometry modes.
-- Native adapters without Compose: Android View/XML, iOS UIKit/SwiftUI, Web ES module with
-  TypeScript declarations; structured safe-error results on every platform.
+- Native adapters beyond Compose: Android View/XML, iOS UIKit renderer plus a ready-made
+  SwiftUI example, Web ES module with TypeScript declarations; structured safe-error
+  results on every platform.
 - Local generation without GMS or ZXing on Huawei/AOSP devices.
 
 ## Honesty notes
@@ -67,5 +72,5 @@ Sources:
   qrcode-kotlin are also dependency-free; do not present this as unique against them.
 - Styling itself (shapes, gradients, logos) exists in QRose and qrcode-kotlin too. Our edge
   is validation, the report, parity fixtures and the native adapter set — not styling alone.
-- “Identical output” refers to the shared encoding/style contract and parity fixtures; raster
+- “Equivalent output” refers to the shared encoding/style contract and parity fixtures; raster
   antialiasing can differ between platforms.

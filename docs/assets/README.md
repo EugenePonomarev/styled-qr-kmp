@@ -85,7 +85,7 @@ GitHub does not read the social preview from the repository; upload it once:
 Settings → General → Description (one line):
 
 > Styled QR codes with a scanability contract: validated gradients, logo placement checked
-> against the Reed–Solomon budget, identical output on Android, iOS and Web. No ZXing, no
+> against the Reed–Solomon budget, equivalent output on Android, iOS and Web. No ZXing, no
 > Google Play services.
 
 Website field: `https://eugeneponomarev.github.io/styled-qr-kmp/`.
