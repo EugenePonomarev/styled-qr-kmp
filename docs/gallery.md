@@ -8,8 +8,8 @@ byte snapshots of a particular published release.
 ## High-density codes, shaped modules and logos
 
 Scan any gallery code to open the [Styled QR KMP project site](https://eugeneponomarev.github.io/styled-qr-kmp/).
-These four examples use QR version 20, error correction H and a 97 Г— 97 module matrix.
-Each SVG is exported at 1260 Г— 1260 pixels with integer module sizing.
+These four examples use QR version 20, error correction H and a 97 × 97 module matrix.
+Each SVG is exported at 1260 × 1260 pixels with integer module sizing.
 Open a preview to view the full-size SVG.
 
 | Circular modules + lighthouse | Gradient + monogram |

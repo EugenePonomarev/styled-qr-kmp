@@ -10,7 +10,7 @@ Gradient validation covers every reachable colour in the shared 8-bit
 interpolation model.
 
 Logo placement is aligned to whole modules and rejected when it overlaps
-mandatory QR patterns or exceeds the permitted ReedвЂ“Solomon correction
+mandatory QR patterns or exceeds the permitted Reed–Solomon correction
 budget in any affected block.
 
 Ordinary solid foreground colours are not universally rejected for low contrast.
@@ -159,7 +159,7 @@ module is rendered, not where modules are located. For reliable scanning:
 QR does not have a standard mechanism for leaving arbitrary central data modules unused. A logo
 therefore visually overwrites a small set of encoded codeword bits. The library makes that
 operation conservative: it aligns the box to whole modules, refuses to cover a mandatory QR
-pattern, counts affected codewords per ReedвЂ“Solomon block, and keeps one correctable codeword as
+pattern, counts affected codewords per Reed–Solomon block, and keeps one correctable codeword as
 a safety margin. If the requested logo cannot fit, the direct Kotlin rendering API throws an
 `IllegalArgumentException`. The safe iOS `renderWithOptions` API returns a
 `LogoValidationFailed` error instead of an image.
@@ -178,7 +178,7 @@ val layout = qrCode.calculateLogoLayout(
 
 println(
     "Logo reserve: " +
-        "${layout.sizeModules}Г—${layout.sizeModules} modules",
+        "${layout.sizeModules}×${layout.sizeModules} modules",
 )
 ```
 

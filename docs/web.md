@@ -109,7 +109,7 @@ encoding.errorCorrection = "H";
 encoding.minVersion = 1;
 encoding.maxVersion = 40;
 
-const textMatrix = encodeStyledQrText("РџСЂРёРІРµС‚", encoding);
+const textMatrix = encodeStyledQrText("Привет", encoding);
 
 const binaryMatrix = encodeStyledQrBytes(
   Array.from(new Uint8Array([0, 127, 128, 255])),

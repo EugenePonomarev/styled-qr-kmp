@@ -115,7 +115,7 @@ with the existing dark-on-light and minimum `4.5:1` contrast validation.
 
 Logo size, padding, shape and radius use the shared validation rules. Placement
 also checks mandatory QR patterns and the correction budget of each affected
-ReedвЂ“Solomon block.
+Reed–Solomon block.
 
 Mutable configuration objects defer style validation to `build()` or a safe
 render method. Direct `QrStyle` construction retains eager validation.
@@ -136,9 +136,9 @@ New output-options APIs default to the integer grid. Both modes require at
 least one physical pixel per module, including the quiet zone. Insufficient
 dimensions are rejected rather than enlarged.
 
-For version 1, a 21Г—21 matrix, quiet zone 4 and output side 300 px:
+For version 1, a 21×21 matrix, quiet zone 4 and output side 300 px:
 
-- Total grid: 29Г—29 modules.
+- Total grid: 29×29 modules.
 - Integer mode: 10 px per module.
 - Additional outer offset: 5 px.
 - Matrix origin: 45 px from the top and left.
@@ -161,7 +161,7 @@ Subsequent CSS scaling or browser zoom can change pixel alignment.
 ## Equivalent Android, Swift and TypeScript examples
 
 These examples request the same version-4 matrix and visual settings, with
-410Г—410 physical output pixels. Supply the same decoded logo image on each
+410×410 physical output pixels. Supply the same decoded logo image on each
 platform. The logo may be rectangular; renderers preserve its aspect ratio,
 centre-crop it and clip it to the selected shape.
 

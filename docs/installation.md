@@ -61,11 +61,11 @@ release tag and run `pod update StyledQrKmp`.
 
 Features include:
 
-- QR versions 1вЂ“40 and error-correction levels L, M, Q, and H;
+- QR versions 1–40 and error-correction levels L, M, Q, and H;
 - UTF-8 text and URLs through Byte mode with UTF-8 ECI;
 - automatic version and mask selection;
-- standard ReedвЂ“Solomon error correction;
-- QR matrix decoding for Byte-mode payloads and ECI, with ReedвЂ“Solomon error correction;
+- standard Reed–Solomon error correction;
+- QR matrix decoding for Byte-mode payloads and ECI, with Reed–Solomon error correction;
 - common SVG output with colours, circles, rounded modules, diamonds, quiet zone, and a validated central logo;
 - safe QR-wide foreground linear gradients with shared validation;
 - Android `Bitmap` output using only Android's `Canvas` API;

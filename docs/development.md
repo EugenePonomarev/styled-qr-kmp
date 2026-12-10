@@ -44,6 +44,21 @@ repository's macOS verification job in addition to the checks above.
 On macOS with Xcode and an installed iOS simulator, verify the native API with:
 
 ```bash
+# Use iosX64Test on an Intel Mac.
+./gradlew --no-configuration-cache :qrcode-core:iosSimulatorArm64Test
+./gradlew --no-configuration-cache :qrcode-core:assembleStyledQrKmpReleaseXCFramework
+bash scripts/verify-ios-swift-api.sh
+bash scripts/test-ios-swift-api.sh
+```
+
+The Swift test script copies the built XCFramework into the local test package
+under `tests/ios-swift` and runs XCTest on an available iPhone simulator.
+This package is test infrastructure, not a published Swift Package dependency.
+
+The QR encoder, QR matrix decoder, SVG renderer, Android View, and UIKit renderer have no
+third-party QR-generation or QR-decoding dependency. Gradle and the Kotlin
+Multiplatform/Android plugins are build tools; the optional `qrcode-compose` module adds AndroidX
+Compose UI solely to expose a Compose API.
 
 ## Release a new version
 
