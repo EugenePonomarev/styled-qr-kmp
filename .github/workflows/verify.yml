@@ -34,7 +34,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Verify generated documentation
-        run: ./gradlew --no-daemon checkVersionedDocs
+        run: ./gradlew --no-daemon checkVersionedDocs --info --stacktrace
 
       - name: Run Android and JVM checks
         env:
