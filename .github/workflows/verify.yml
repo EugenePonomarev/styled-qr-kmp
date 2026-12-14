@@ -30,6 +30,18 @@ jobs:
       - name: Install Android platform
         run: sdkmanager --install "platforms;android-36"
 
+      - uses: actions/cache/restore@v4
+        id: robolectric-cache
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-4.16.1
+      # ... gradle-шаги ...
+      - uses: actions/cache/save@v4
+        if: always() && steps.robolectric-cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-4.16.1
+
       - name: Make Gradle Wrapper executable
         run: chmod +x gradlew
 
