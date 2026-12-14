@@ -11,6 +11,8 @@ permissions:
 jobs:
   android-and-jvm:
     runs-on: ubuntu-24.04
+    env:
+      ROBOLECTRIC_REPO_URL: https://maven-central.storage-download.googleapis.com/maven2
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -143,6 +145,17 @@ jobs:
           :qrcode-android-view:publishMavenPublicationToMavenLocal
           :qrcode-compose:publishMavenPublicationToMavenLocal
           -x test
+
+      - name: Upload Android unit test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: android-unit-test-reports
+          path: |
+            qrcode-core/build/test-results/testDebugUnitTest/TEST-*.xml
+            qrcode-android-view/build/test-results/testDebugUnitTest/TEST-*.xml
+          if-no-files-found: ignore
+          retention-days: 7
 
   native-ios:
     runs-on: macos-latest

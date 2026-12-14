@@ -1,4 +1,5 @@
 import org.gradle.api.JavaVersion
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
@@ -66,6 +67,12 @@ android {
 
     testOptions {
         unitTests.all {
+            // Robolectric resolves Android runtime jars inside the test JVM, outside Gradle.
+            val repoUrl = System.getenv("ROBOLECTRIC_REPO_URL")
+            if (!repoUrl.isNullOrBlank()) {
+                it.systemProperty("robolectric.dependency.repo.url", repoUrl)
+                it.testLogging.exceptionFormat = TestExceptionFormat.FULL
+            }
             it.jvmArgs(
                 "--add-opens=java.base/java.lang=ALL-UNNAMED",
                 "--add-opens=java.base/java.util=ALL-UNNAMED",
