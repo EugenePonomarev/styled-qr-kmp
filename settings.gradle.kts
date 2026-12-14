@@ -1,6 +1,13 @@
 pluginManagement {
     repositories {
         google()
+        // Prefer Google's Central mirror on hosted CI. Keep Central for missing artifacts.
+        if (System.getenv("GITHUB_ACTIONS") == "true") {
+            maven {
+                name = "GoogleCentralMirror"
+                url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+            }
+        }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -9,6 +16,13 @@ pluginManagement {
 dependencyResolutionManagement {
     repositories {
         google()
+        // Prefer Google's Central mirror on hosted CI. Keep Central for missing artifacts.
+        if (System.getenv("GITHUB_ACTIONS") == "true") {
+            maven {
+                name = "GoogleCentralMirror"
+                url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+            }
+        }
         mavenCentral()
     }
 }

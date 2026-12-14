@@ -22,6 +22,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6.3.0
         with:
           cache-provider: basic
+          cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
 
       - uses: android-actions/setup-android@v4
         with:
@@ -62,20 +63,6 @@ jobs:
           checkGallery
           --stacktrace
 
-      - name: Build and verify documentation site
-        # Must use the same JITPACK setting as the JS test / npm package steps below:
-        # the Maven group is part of the Kotlin klib unique_name, and switching it
-        # between builds changes the generated kotlin-kotlin-stdlib.mjs bytes, which
-        # breaks the byte-identity check in tests/playground/verify-playground.mjs.
-        env:
-          JITPACK: "true"
-        run: ./gradlew --no-daemon checkDocsSite --stacktrace
-
-      - name: Upload GitHub Pages artifact
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: build/docs-site
-
       - name: Run core JS browser tests
         env:
           JITPACK: "true"
@@ -92,14 +79,21 @@ jobs:
           :qrcode-web:jsBrowserTest
           --stacktrace
 
-      - name: Verify Web npm package
+      # Both consumers must see the same :qrcode-web:assembleJsPackage output.
+      - name: Build and verify documentation site and Web npm package
         env:
           JITPACK: "true"
         run: >-
           ./gradlew --no-daemon
+          checkDocsSite
           :qrcode-web:verifyJsNpmPackage
           :qrcode-web:packJsPackage
           --stacktrace
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: build/docs-site
 
       - name: Set up Node for the TypeScript consumer
         uses: actions/setup-node@v7.0.0
@@ -163,6 +157,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6.3.0
         with:
           cache-provider: basic
+          cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
 
       - name: Make Gradle Wrapper executable
         run: chmod +x gradlew
