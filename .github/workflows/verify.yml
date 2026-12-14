@@ -30,14 +30,10 @@ jobs:
       - name: Install Android platform
         run: sdkmanager --install "platforms;android-36"
 
-      - uses: actions/cache/restore@v4
-        id: robolectric-cache
-        with:
-          path: ~/.m2/repository/org/robolectric
-          key: robolectric-${{ runner.os }}-4.16.1
-      # ... gradle-шаги ...
-      - uses: actions/cache/save@v4
-        if: always() && steps.robolectric-cache.outputs.cache-hit != 'true'
+      # Robolectric downloads android-all jars into ~/.m2 during the unit tests below.
+      # actions/cache restores here and saves in its post step, i.e. AFTER the tests ran.
+      - name: Cache Robolectric artifacts
+        uses: actions/cache@v4
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ runner.os }}-4.16.1
@@ -67,6 +63,12 @@ jobs:
           --stacktrace
 
       - name: Build and verify documentation site
+        # Must use the same JITPACK setting as the JS test / npm package steps below:
+        # the Maven group is part of the Kotlin klib unique_name, and switching it
+        # between builds changes the generated kotlin-kotlin-stdlib.mjs bytes, which
+        # breaks the byte-identity check in tests/playground/verify-playground.mjs.
+        env:
+          JITPACK: "true"
         run: ./gradlew --no-daemon checkDocsSite --stacktrace
 
       - name: Upload GitHub Pages artifact
@@ -144,8 +146,8 @@ jobs:
           :qrcode-core:publishKotlinMultiplatformPublicationToMavenLocal
           :qrcode-core:publishAndroidReleasePublicationToMavenLocal
           :qrcode-core:publishJvmPublicationToMavenLocal
-          :qrcode-android-view:publishReleasePublicationToMavenLocal
-          :qrcode-compose:publishReleasePublicationToMavenLocal
+          :qrcode-android-view:publishMavenPublicationToMavenLocal
+          :qrcode-compose:publishMavenPublicationToMavenLocal
           -x test
 
   native-ios:
