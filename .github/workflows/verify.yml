@@ -158,7 +158,7 @@ jobs:
           retention-days: 7
 
   native-ios:
-    runs-on: macos-latest
+    runs-on: ${{ vars.QR_VERIFY_MACOS == 'intel' && 'macos-26-intel' || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -272,7 +272,7 @@ jobs:
 
   verify-playground-swift:
     needs: [ android-and-jvm, native-ios ]
-    runs-on: macos-latest
+    runs-on: ${{ vars.QR_VERIFY_MACOS == 'intel' && 'macos-26-intel' || 'macos-latest' }}
 
     steps:
       - name: Download generated Swift example
