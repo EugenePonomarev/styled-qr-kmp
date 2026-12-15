@@ -78,6 +78,26 @@ Pushing the tag starts `.github/workflows/release.yml`:
   the GitHub Release, and validates the published CocoaPods artifact.
 - After `native-ios` succeeds, `npm-web` tests and packages the Web adapter
   and publishes `styled-qr-kmp-web` to npm.
+- After `native-ios` succeeds, `maven-central` uploads signed Kotlin Multiplatform
+  and Android publications to the Central Portal. Review the deployment and
+  select **Publish** after validation. The manual workflow dispatch is npm-only.
+
+### Maven Central release checklist
+
+- Verify ownership of `io.github.eugeneponomarev` in the Central Portal.
+  Set `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD` to a Portal token pair.
+- Publish the public PGP key. Configure the armored private signing key as
+  `GPG_KEY_CONTENTS` and its passphrase as `SIGNING_PASSWORD` in Actions secrets.
+  Set `SIGNING_KEY_ID` when selecting a signing subkey.
+- Wait for the unsigned macOS Maven Local check in Verify. It checks the root
+  metadata, target artifacts, POMs and internal dependency coordinates.
+  It does not exercise the real token, signing key or Portal validation.
+- Use a new version for each release. Once it is published, test
+  `io.github.eugeneponomarev:qrcode-core:<version>`, `qrcode-android-view`
+  and `qrcode-compose` in an external app with `google()` and `mavenCentral()`.
+  Update the installation guide and README template after confirming availability.
+
+### Other channels
 
 Automatic npm publication requires a Trusted Publisher configured for
 `EugenePonomarev/styled-qr-kmp`, workflow `release.yml`,

@@ -142,7 +142,10 @@ jobs:
 
       - name: Publish npm package
         run: npm publish ./qrcode-web/build/packages/js --access public
+
   maven-central:
+    permissions:
+      contents: read
     needs: native-ios
     if: github.event_name == 'push'
     runs-on: macos-latest
@@ -161,8 +164,29 @@ jobs:
       - name: Make Gradle Wrapper executable
         run: chmod +x gradlew
 
-      - name: Publish to Maven Central
-        run: ./gradlew --no-daemon --no-configuration-cache publishToMavenCentral
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: ''
+
+      - name: Install Android platform for release publications
+        run: sdkmanager --install "platforms;android-36" "build-tools;35.0.0"
+
+      - name: Upload signed artifacts for manual release in Central Portal
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset JITPACK
+          for key in ORG_GRADLE_PROJECT_mavenCentralUsername ORG_GRADLE_PROJECT_mavenCentralPassword \
+                     ORG_GRADLE_PROJECT_signingInMemoryKey ORG_GRADLE_PROJECT_signingInMemoryKeyPassword; do
+            if [[ -z "${!key}" ]]; then
+              echo "::error::Missing required release setting $key"
+              exit 1
+            fi
+          done
+          if [[ -z "$ORG_GRADLE_PROJECT_signingInMemoryKeyId" ]]; then
+            unset ORG_GRADLE_PROJECT_signingInMemoryKeyId
+          fi
+          ./gradlew --no-daemon --no-configuration-cache publishToMavenCentral
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
