@@ -80,7 +80,7 @@ mavenPublishing {
 
 dependencies {
     api(project(":qrcode-android-view"))
-    api(platform("androidx.compose:compose-bom:2026.08.00"))
+    api(platform("androidx.compose:compose-bom:2025.09.01"))
     api("androidx.compose.ui:ui")
     api("androidx.compose.foundation:foundation-layout")
 }

@@ -237,6 +237,8 @@ jobs:
             :qrcode-android-view:publishToMavenLocal \
             :qrcode-compose:publishToMavenLocal --stacktrace
           python3 scripts/verify-central-local.py "$repo" "$version"
+          ./gradlew --no-daemon --no-configuration-cache -p tests/maven-consumer \
+            "-PqrRepo=$repo" "-PqrVersion=$version" verifyConsumers --stacktrace
 
       - name: Archive the verified iOS framework
         run: |
