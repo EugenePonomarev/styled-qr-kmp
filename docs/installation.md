@@ -5,33 +5,7 @@
 ## Android and JVM
 
 Use one distribution channel for all Styled QR modules in an application.
-For version `0.5.5`, follow the JitPack instructions below.
-
-### Maven Central
-
-A GitHub release can appear before the corresponding Maven Central publication.
-Check the [Maven Central listing](https://central.sonatype.com/artifact/io.github.eugeneponomarev/qrcode-core)
-for the version you need. If it is missing, use JitPack or wait for publication.
-
-Keep `google()` and `mavenCentral()` in `settings.gradle.kts`. Replace `<version>`
-with a published Central version and choose **one** dependency:
-
-```kotlin
-dependencies {
-    // Compose includes the View adapter and core.
-    implementation("io.github.eugeneponomarev:qrcode-compose:<version>")
-
-    // For XML or View code without Compose, use this instead.
-    // implementation("io.github.eugeneponomarev:qrcode-android-view:<version>")
-
-    // For encoding, decoding and SVG on JVM or Android, use core alone.
-    // implementation("io.github.eugeneponomarev:qrcode-core:<version>")
-}
-```
-
-Gradle selects the Android or JVM variant of `qrcode-core` automatically.
-When migrating from JitPack, replace the group on every direct Styled QR dependency.
-Remove the JitPack repository only if no other dependencies need it.
+Use JitPack for current releases.
 
 ### JitPack
 
@@ -65,6 +39,35 @@ dependencies {
 
 Use the Git tag shown in GitHub Releases in place of `<version>`. JitPack builds a public tag on the
 first request; its status page is linked from the repository's README badge after the first release.
+
+### Maven Central
+
+**Publication is configured. The first Maven Central release is pending.**
+
+The coordinates below are for migration planning. A GitHub release may appear
+before the corresponding Maven Central publication.
+Check the [Maven Central listing](https://central.sonatype.com/artifact/io.github.eugeneponomarev/qrcode-core)
+for the version you need. If it is missing, use JitPack or wait for publication.
+
+Keep `google()` and `mavenCentral()` in `settings.gradle.kts`. Replace `<version>`
+with a published Central version and choose **one** dependency:
+
+```kotlin
+dependencies {
+    // Compose includes the View adapter and core.
+    implementation("io.github.eugeneponomarev:qrcode-compose:<version>")
+
+    // For XML or View code without Compose, use this instead.
+    // implementation("io.github.eugeneponomarev:qrcode-android-view:<version>")
+
+    // For encoding, decoding and SVG on JVM or Android, use core alone.
+    // implementation("io.github.eugeneponomarev:qrcode-core:<version>")
+}
+```
+
+Gradle selects the Android or JVM variant of `qrcode-core` automatically.
+When migrating from JitPack, replace the group on every direct Styled QR dependency.
+Remove the JitPack repository only if no other dependencies need it.
 
 ## Native iOS
 

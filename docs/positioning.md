@@ -53,7 +53,8 @@ one-liner, the repository description and the About text in docs/assets/README.m
   gradients are rejected. Low-contrast solid foregrounds are warned about, not rejected.
 - No guarantee of optical readability in every environment; test on target devices.
 - The Compose adapter is Android-only. No Compose Desktop/iOS/Web UI adapter.
-- Distribution: JitPack for Android/JVM (no Maven Central), GitHub Release XCFramework zip +
+- Distribution: JitPack for Android/JVM (Maven Central configured, first publication pending),
+  GitHub Release XCFramework zip +
   standalone podspec URL for iOS (no Swift Package Manager distribution, no CocoaPods trunk),
   npm for Web.
 - Logos occupy a central square box; images are aspect-preserved, centre-cropped and clipped.

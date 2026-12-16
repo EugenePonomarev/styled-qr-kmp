@@ -61,6 +61,8 @@ def verify(repository, version):
                     f"{artifact}: unexpected internal dependencies {internal}")
         if artifact in ADAPTERS or artifact == CORE + "-android":
             file(".aar")
+            file("-sources.jar")
+            file("-javadoc.jar")
         elif artifact in (CORE, CORE + "-jvm"):
             file(".jar")
             file("-sources.jar")

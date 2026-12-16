@@ -91,6 +91,7 @@ Pushing the tag starts `.github/workflows/release.yml`:
   Set `SIGNING_KEY_ID` when selecting a signing subkey.
 - Wait for the unsigned macOS Maven Local check in Verify. It checks the root
   metadata, target artifacts, POMs and internal dependency coordinates.
+  For each Android AAR it also checks for nonempty sources and Javadoc JARs.
   The same job runs `verifyConsumers` from `tests/maven-consumer` against that
   repository. It assembles Android View and Compose debug APKs, runs JVM
   round trips and parses SVG output. It also checks all three dependency graphs.
@@ -102,6 +103,21 @@ Pushing the tag starts `.github/workflows/release.yml`:
 - If the Central job fails, check the deployment status before retrying.
   The tag also triggers iOS and npm releases. Avoid recreating the tag or
   using the npm-only manual workflow to retry a Central upload.
+
+### Verify each release channel
+
+1. Check the GitHub Release for the XCFramework ZIP and its SHA-256 file.
+   Verify the checksum and confirm the published podspec passed lint.
+2. Confirm `npm-web` succeeded and run
+   `npm view styled-qr-kmp-web@<version> version` with the release version.
+3. Request the new tag on JitPack and check its build log.
+4. After publishing in Central Portal, check the actual repository before
+   updating the README. For example, replace both version placeholders in
+   `https://repo1.maven.org/maven2/io/github/eugeneponomarev/qrcode-core/<version>/qrcode-core-<version>.pom`.
+   Allow time for replication and verify all three modules in a clean project.
+5. Once dependency resolution succeeds, update the README template, regenerate
+   the README, add the Central badge, and update installation, positioning and
+   comparison pages together.
 
 ### Other channels
 
