@@ -68,7 +68,10 @@ barcode formats, qrcode-kotlin for a tiny backend generator, ZXing for decoding.
 
 ## Install
 
-Android/JVM artifacts come from JitPack. Add the repository once in `settings.gradle.kts`:
+For Android and JVM, the examples below use JitPack. For Maven Central coordinates
+and version availability, see the [installation guide](docs/installation.md).
+
+Add JitPack once in `settings.gradle.kts`:
 
 ```kotlin
 dependencyResolutionManagement {

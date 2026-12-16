@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+- Prepare Maven Central publications for Kotlin Multiplatform core and the Android View and Compose adapters.
+- Verify local Maven artifacts in independent Android and JVM consumers in CI.
+- Use Compose BOM `2025.09.01` to support Android builds with compile SDK 36 and AGP 8.12.3.
+
 ## [0.5.5] — Scanability reports
 
 ### Added

@@ -91,11 +91,17 @@ Pushing the tag starts `.github/workflows/release.yml`:
   Set `SIGNING_KEY_ID` when selecting a signing subkey.
 - Wait for the unsigned macOS Maven Local check in Verify. It checks the root
   metadata, target artifacts, POMs and internal dependency coordinates.
+  The same job runs `verifyConsumers` from `tests/maven-consumer` against that
+  repository. It assembles Android View and Compose debug APKs, runs JVM
+  round trips and parses SVG output. It also checks all three dependency graphs.
   It does not exercise the real token, signing key or Portal validation.
 - Use a new version for each release. Once it is published, test
   `io.github.eugeneponomarev:qrcode-core:<version>`, `qrcode-android-view`
   and `qrcode-compose` in an external app with `google()` and `mavenCentral()`.
   Update the installation guide and README template after confirming availability.
+- If the Central job fails, check the deployment status before retrying.
+  The tag also triggers iOS and npm releases. Avoid recreating the tag or
+  using the npm-only manual workflow to retry a Central upload.
 
 ### Other channels
 
