@@ -82,6 +82,13 @@ npmPublish {
     }
 }
 
+// The npm package includes the root README. Only order tasks when both are requested.
+tasks.configureEach {
+    if (name == "assembleJsPackage") {
+        mustRunAfter(":updateVersionedDocs")
+    }
+}
+
 tasks.register("verifyJsNpmPackage") {
     group = "verification"
     description =

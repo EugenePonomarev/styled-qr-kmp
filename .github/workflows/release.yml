@@ -6,22 +6,94 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Existing release tag to publish to npm"
+        description: "Existing release tag without a v prefix"
         required: true
         type: string
+      target:
+        description: "Check the tag or retry one release channel"
+        required: true
+        type: choice
+        default: validate-only
+        options:
+          - validate-only
+          - maven-central
+          - npm-web
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.release_tag || github.ref_name }}
+  cancel-in-progress: false
 
 env:
   RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
 
 jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+    steps:
+      - name: Check manual dispatch
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Run this workflow from main."
+            exit 1
+          fi
+          case "$TARGET" in
+            validate-only|maven-central|npm-web) ;;
+            *) echo "::error::Unknown release target"; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve and verify release tag
+        id: resolve
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Expected a version tag such as 0.5.6."
+            exit 1
+          fi
+          sha="$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")"
+          if [[ "$GITHUB_EVENT_NAME" == push && "$sha" != "$(git rev-parse --verify "$GITHUB_SHA^{commit}")" ]]; then
+            echo "::error::The tag moved after the push."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$sha" HEAD; then
+            echo "::error::The release commit must be in main."
+            exit 1
+          fi
+          version="$(git show "$sha:gradle.properties" | sed -n 's/^VERSION_NAME=//p')"
+          if [[ "$version" != "$RELEASE_TAG" ]]; then
+            echo "::error::Tag does not match VERSION_NAME at that commit."
+            exit 1
+          fi
+          echo "Verified $RELEASE_TAG at $sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
   native-ios:
+    needs: preflight
+    permissions:
+      contents: write
     if: github.event_name == 'push'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.preflight.outputs.sha }}
+          persist-credentials: false
 
       - uses: actions/setup-java@v6.0.1
         with:
@@ -94,8 +166,11 @@ jobs:
           if-no-files-found: ignore
 
   npm-web:
-    needs: native-ios
-    if: ${{ always() && (github.event_name == 'workflow_dispatch' || needs.native-ios.result == 'success') }}
+    needs: [preflight, native-ios]
+    if: >-
+      ${{ !cancelled() && needs.preflight.result == 'success' &&
+          ((github.event_name == 'push' && needs.native-ios.result == 'success') ||
+           (github.event_name == 'workflow_dispatch' && inputs.target == 'npm-web')) }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -104,7 +179,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
+          ref: ${{ needs.preflight.outputs.sha }}
+          persist-credentials: false
 
       - uses: actions/setup-java@v6.0.1
         with:
@@ -142,3 +218,60 @@ jobs:
 
       - name: Publish npm package
         run: npm publish ./qrcode-web/build/packages/js --access public
+
+  maven-central:
+    permissions:
+      contents: read
+    needs: [preflight, native-ios]
+    if: >-
+      ${{ !cancelled() && needs.preflight.result == 'success' &&
+          ((github.event_name == 'push' && needs.native-ios.result == 'success') ||
+           (github.event_name == 'workflow_dispatch' && inputs.target == 'maven-central')) }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.preflight.outputs.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6.0.1
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v6.3.0
+        with:
+          cache-provider: basic
+
+      - name: Make Gradle Wrapper executable
+        run: chmod +x gradlew
+
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: ''
+
+      - name: Install Android platform for release publications
+        run: sdkmanager --install "platforms;android-36" "build-tools;35.0.0"
+
+      - name: Upload signed artifacts for manual release in Central Portal
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset JITPACK
+          for key in ORG_GRADLE_PROJECT_mavenCentralUsername ORG_GRADLE_PROJECT_mavenCentralPassword \
+                     ORG_GRADLE_PROJECT_signingInMemoryKey ORG_GRADLE_PROJECT_signingInMemoryKeyPassword; do
+            if [[ -z "${!key}" ]]; then
+              echo "::error::Missing required release setting $key"
+              exit 1
+            fi
+          done
+          if [[ -z "$ORG_GRADLE_PROJECT_signingInMemoryKeyId" ]]; then
+            unset ORG_GRADLE_PROJECT_signingInMemoryKeyId
+          fi
+          ./gradlew --no-daemon --no-configuration-cache publishToMavenCentral
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_KEY_ID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_KEY_CONTENTS }}

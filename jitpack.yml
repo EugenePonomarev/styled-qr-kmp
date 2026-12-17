@@ -4,4 +4,4 @@ jdk:
 # JitPack builds on Linux. Publish the common metadata plus Android/JVM variants; the macOS
 # GitHub Release workflow exports the native iOS XCFramework.
 install:
-  - ./gradlew --no-daemon --no-configuration-cache :qrcode-core:publishKotlinMultiplatformPublicationToMavenLocal :qrcode-core:publishAndroidReleasePublicationToMavenLocal :qrcode-core:publishJvmPublicationToMavenLocal :qrcode-android-view:publishReleasePublicationToMavenLocal :qrcode-compose:publishReleasePublicationToMavenLocal -x test
+  - ./gradlew --no-daemon --no-configuration-cache :qrcode-core:publishKotlinMultiplatformPublicationToMavenLocal :qrcode-core:publishAndroidReleasePublicationToMavenLocal :qrcode-core:publishJvmPublicationToMavenLocal :qrcode-android-view:publishMavenPublicationToMavenLocal :qrcode-compose:publishMavenPublicationToMavenLocal -x test
