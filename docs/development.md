@@ -80,7 +80,7 @@ Pushing the tag starts `.github/workflows/release.yml`:
   and publishes `styled-qr-kmp-web` to npm.
 - After `native-ios` succeeds, `maven-central` uploads signed Kotlin Multiplatform
   and Android publications to the Central Portal. Review the deployment and
-  select **Publish** after validation. The manual workflow dispatch is npm-only.
+  select **Publish** after validation.
 
 ### Maven Central release checklist
 
@@ -100,9 +100,24 @@ Pushing the tag starts `.github/workflows/release.yml`:
   `io.github.eugeneponomarev:qrcode-core:<version>`, `qrcode-android-view`
   and `qrcode-compose` in an external app with `google()` and `mavenCentral()`.
   Update the installation guide and README template after confirming availability.
-- If the Central job fails, check the deployment status before retrying.
-  The tag also triggers iOS and npm releases. Avoid recreating the tag or
-  using the npm-only manual workflow to retry a Central upload.
+### Retry one release channel
+
+Before retrying, check the existing deployment in Central Portal or the package
+version on npm. If Central already validated the deployment, review it there.
+Do not upload a duplicate or recreate the tag.
+
+1. In GitHub Actions, select **Create release** and **Run workflow** on `main`.
+2. Enter the existing tag without a `v` prefix. Start with `validate-only`.
+   This checks the tag, its ancestry in main and its own `VERSION_NAME`.
+   It does not build artifacts, test credentials or contact Central.
+3. Check the logged commit against the original release. Run again with the same
+   tag and choose exactly one channel:
+   - `maven-central` signs and uploads to Central Portal for manual review.
+   - `npm-web` publishes the web package directly to npm.
+
+Manual runs skip iOS and GitHub Release creation. Tag pushes still run both
+channels after iOS succeeds. Runs for the same tag are serialized. A new run
+rebuilds the tagged sources, so fixes to library code require a new tag.
 
 ### Verify each release channel
 
