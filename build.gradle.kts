@@ -82,6 +82,9 @@ tasks.register("updateVersionedDocs") {
 }
 
 tasks.register("checkVersionedDocs") {
+    // Standalone verification must check the committed files without rewriting them.
+    mustRunAfter("updateVersionedDocs")
+
     val releaseVersion = libraryVersion
     val readmeTemplateFile = readmeTemplate.asFile
     val podspecTemplateFile = podspecTemplate.asFile

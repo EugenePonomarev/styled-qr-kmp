@@ -88,16 +88,16 @@ Pick the smallest module you need:
 ```kotlin
 dependencies {
     // Android XML layouts and imperative View code:
-    implementation("com.github.EugenePonomarev.styled-qr-kmp:qrcode-android-view:0.5.5")
+    implementation("com.github.EugenePonomarev.styled-qr-kmp:qrcode-android-view:0.5.6")
     // Or Jetpack Compose (also brings the Android View adapter):
-    implementation("com.github.EugenePonomarev.styled-qr-kmp:qrcode-compose:0.5.5")
+    implementation("com.github.EugenePonomarev.styled-qr-kmp:qrcode-compose:0.5.6")
     // Encoder, SVG renderer, and Android Bitmap renderer only:
-    implementation("com.github.EugenePonomarev.styled-qr-kmp:qrcode-core:0.5.5")
+    implementation("com.github.EugenePonomarev.styled-qr-kmp:qrcode-core:0.5.6")
 }
 ```
 
 **iOS:** every GitHub Release ships `StyledQrKmp.xcframework.zip`; a standalone podspec is
-available at the release tag. **Web:** `npm install styled-qr-kmp-web@0.5.5`.
+available at the release tag. **Web:** `npm install styled-qr-kmp-web@0.5.6`.
 Details and feature list: [docs/installation.md](docs/installation.md).
 
 ## Platforms

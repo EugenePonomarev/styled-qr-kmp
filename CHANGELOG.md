@@ -1,10 +1,12 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.6] — Maven Central preparation and Android compatibility
 
 - Prepare Maven Central publications for Kotlin Multiplatform core and the Android View and Compose adapters.
 - Verify local Maven artifacts in independent Android and JVM consumers in CI.
 - Use Compose BOM `2025.09.01` to support Android builds with compile SDK 36 and AGP 8.12.3.
+- Add independent release retries for npm and Maven Central with tag validation.
+- Expand installation and migration guidance for JitPack and Maven Central.
 
 ## [0.5.5] — Scanability reports
 
