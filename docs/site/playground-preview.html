@@ -59,6 +59,8 @@
             <label><input type="radio" name="shape" value="diamond"><span>Diamond</span></label>
           </fieldset>
           <p class="shape-hint">Auto uses the shape from the selected theme.</p>
+          <p id="diamond-tip" role="status" hidden>Some scanners may struggle with diamond modules, especially at small scales.
+            Test the exported size. If scanning fails, try Square or Preserve all.</p>
           <div class="module-control">
             <div class="modules-heading">
               <label for="module-scale">Module scale (%)</label>
@@ -82,6 +84,52 @@
                      aria-label="Corner radius in percent" aria-describedby="corner-radius-error">
             </div>
             <p id="corner-radius-error" class="module-error" hidden>Enter a whole number from 0 to 50. The last valid value is still in use.</p>
+          </div>
+          <div class="module-control">
+            <b>Function patterns</b>
+            <fieldset class="choices" id="patterns" aria-label="Function patterns" aria-describedby="pattern-help">
+              <label>
+                <input type="radio" name="patterns" value="" checked>
+                <span>
+                  <svg viewBox="0 0 44 28" aria-hidden="true" focusable="false">
+                    <path fill="currentColor" d="M10 2h12v12H10zM22 14h12v12H22z"/>
+                    <rect x="10" y="2" width="24" height="24" stroke="currentColor" fill="none"/>
+                  </svg>
+                  Auto
+                </span>
+              </label>
+              <label>
+                <input type="radio" name="patterns" value="match-data-modules">
+                <span>
+                  <svg viewBox="0 0 44 28" aria-hidden="true" focusable="false">
+                    <path d="M2 2h41" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 8"/>
+                    <path d="M14 10h16v16H14zM22 18h.1" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 4"/>
+                  </svg>
+                  Match data
+                </span>
+              </label>
+              <label>
+                <input type="radio" name="patterns" value="preserve-finders-and-alignment">
+                <span>
+                  <svg viewBox="0 0 44 28" aria-hidden="true" focusable="false">
+                    <path d="M2 2h41" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 8"/>
+                    <path fill="currentColor" fill-rule="evenodd" d="M12 8h20v20H12zM16 12h12v12H16zM20 16h4v4h-4z"/>
+                  </svg>
+                  Keep alignment
+                </span>
+              </label>
+              <label>
+                <input type="radio" name="patterns" value="preserve-all">
+                <span>
+                  <svg viewBox="0 0 44 28" aria-hidden="true" focusable="false">
+                    <path fill="currentColor" d="M0 0h4v4H0zM8 0h4v4H8zM16 0h4v4h-4zM24 0h4v4h-4zM32 0h4v4h-4zM40 0h4v4h-4z"/>
+                    <path fill="currentColor" fill-rule="evenodd" d="M12 8h20v20H12zM16 12h12v12H16zM20 16h4v4h-4z"/>
+                  </svg>
+                  Preserve all
+                </span>
+              </label>
+            </fieldset>
+            <p class="shape-hint" id="pattern-help" aria-live="polite"></p>
           </div>
           <div class="module-control">
             <div class="modules-heading">

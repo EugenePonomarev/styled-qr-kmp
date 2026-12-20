@@ -40,6 +40,15 @@ export function kotlinStyle(config, indent = "") {
     );
   }
 
+  if (config.modules.functionPatternStyle !== null) {
+    const name = {
+      "match-data-modules": "MatchDataModules",
+      "preserve-finders-and-alignment": "PreserveFindersAndAlignment",
+      "preserve-all": "PreserveAll",
+    }[config.modules.functionPatternStyle];
+    lines.push(`${indent}configuration.functionPatternStyle = QrFunctionPatternStyle.${name}`);
+  }
+
   const { moduleScale, roundedModuleRadiusFraction, quietZoneModules } = config.modules;
   if (moduleScale !== null) {
     lines.push(`${indent}configuration.moduleScale = ${doubleLiteral(moduleScale)}`);

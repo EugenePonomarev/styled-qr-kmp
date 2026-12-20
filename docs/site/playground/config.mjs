@@ -2,6 +2,9 @@
 export const PNG_SIZES = Object.freeze([256, 512, 1024, 2048]);
 const themes = ["aurora", "fintech", "minimal", "neon", "wedding", "coffee", "cyber"];
 const shapes = [null, "square", "rounded-square", "circle", "diamond"];
+const functionPatternStyles = [
+  null, "match-data-modules", "preserve-finders-and-alignment", "preserve-all",
+];
 const corrections = ["L", "M", "Q", "H"];
 
 function choice(name, value, allowed) {
@@ -19,7 +22,7 @@ function optionalNumber(name, value, min, max) {
 
 // Keep overrides separate from theme defaults. Zero is a valid radius or margin.
 function createModules({ shape = null, moduleScale = null, roundedModuleRadiusFraction = null,
-  quietZoneModules = null }) {
+  quietZoneModules = null, functionPatternStyle = null }) {
   // Web accepts a Kotlin Int. The renderer checks the total size for the actual QR matrix.
   if (quietZoneModules !== null &&
       (!Number.isInteger(quietZoneModules) || quietZoneModules < 0 || quietZoneModules > 2_147_483_647)) {
@@ -27,6 +30,7 @@ function createModules({ shape = null, moduleScale = null, roundedModuleRadiusFr
   }
   return Object.freeze({
     shape: choice("module shape", shape, shapes),
+    functionPatternStyle: choice("function pattern style", functionPatternStyle, functionPatternStyles),
     moduleScale: optionalNumber("moduleScale", moduleScale, 0.55, 1),
     roundedModuleRadiusFraction: optionalNumber("roundedModuleRadiusFraction", roundedModuleRadiusFraction, 0, 0.5),
     quietZoneModules,
