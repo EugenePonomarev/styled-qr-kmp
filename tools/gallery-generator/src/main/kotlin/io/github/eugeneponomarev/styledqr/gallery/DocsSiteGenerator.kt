@@ -14,6 +14,14 @@ internal val docsWebModules = listOf(
     "styled-qr-kmp-qrcode-web.mjs",
 )
 
+internal val playgroundAssets = listOf(
+    "playground/logo.png",
+    "playground/studio.css",
+    "playground/config.mjs",
+    "playground/options.mjs",
+    "playground/highlight.mjs",
+    "playground/prism.mjs",
+)
 internal const val PLAYGROUND_ENTRY = "playground/main.mjs"
 
 private const val LOCAL_PREVIEW_IMPORT =
@@ -693,8 +701,15 @@ internal fun buildDocsSite(
     }
 
     Files.createDirectories(output.resolve(PLAYGROUND_ENTRY).parent)
+    playgroundAssets.forEach { asset ->
+        val source = playgroundTemplate.resolveSibling(asset)
+        require(Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) { "Missing asset: $asset" }
+        Files.copy(source, output.resolve(asset), StandardCopyOption.REPLACE_EXISTING)
+    }
     Files.writeString(output.resolve(PLAYGROUND_ENTRY), playgroundModule, StandardCharsets.UTF_8)
-    Files.copy(playgroundTemplate, output.resolve("playground.html"), StandardCopyOption.REPLACE_EXISTING)
+    val html = Files.readString(playgroundTemplate)
+        .replace("""data-gallery="../gallery/"""", """data-gallery="gallery/"""")
+    Files.writeString(output.resolve("playground.html"), html, StandardCharsets.UTF_8)
 }
 
 fun main(args: Array<String>) {

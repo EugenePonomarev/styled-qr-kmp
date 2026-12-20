@@ -87,6 +87,9 @@ class DocsSiteCheckTest {
                 entry,
                 """import { StyledQrOptions } from "../../../qrcode-web/build/packages/js/styled-qr-kmp-qrcode-web.mjs";""",
             )
+            playgroundAssets.forEach { name ->
+                Files.writeString(temporaryDirectory.resolve(name), "fixture")
+            }
 
             val generated = generateGallery(logoInputs)
             writeGallery(gallery, generated.files)

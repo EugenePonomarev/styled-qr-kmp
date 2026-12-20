@@ -37,6 +37,7 @@ internal fun checkDocsSite(siteDirectory: Path) {
             SITE_PAGES +
                     "style.css" +
                     PLAYGROUND_ENTRY +
+                    playgroundAssets +
                     docsWebModules.map { "web/$it" } +
                     "gallery/manifest.json" +
                     GalleryCatalog.recipes.map { "gallery/${it.fileName}" }

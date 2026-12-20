@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { tokenizeExample } from "../../build/docs-site/playground/highlight.mjs";
+import { createConfig, withOutput, PNG_SIZES } from "../../build/docs-site/playground/config.mjs";
+import { createOptionsAdapter } from "../../build/docs-site/playground/options.mjs";
 import { initPlayground } from "../../build/docs-site/playground/main.mjs";
 
 import {
@@ -9,6 +12,38 @@ import {
   analyzeStyledQrScanability,
   renderStyledQrSvg,
 } from "../../build/docs-site/web/styled-qr-kmp-qrcode-web.mjs";
+
+const adapter = createOptionsAdapter({ StyledQrOptions, StyledQrExportOptions, StyledQrScanabilityOptions });
+const base = { content: "  Привет 🌍\n", themeId: "fintech", errorCorrection: "H" };
+const inherited = createConfig(base);
+assert.equal(inherited.content, base.content);
+assert.equal(adapter.style(inherited).moduleShape, null);
+assert.equal(adapter.style(inherited).foregroundHex, null);
+assert.equal(adapter.scanability(inherited).output, null);
+assert.throws(() => adapter.raster(inherited.output), TypeError);
+
+const colors = { foreground: "#103456", background: "#ffffff" };
+const styled = createConfig({ ...base, colors, shape: "circle" });
+colors.foreground = "#000000";
+assert.equal(adapter.style(styled).foregroundHex, "#103456");
+assert.throws(() => { styled.modules.shape = "square"; }, TypeError);
+assert.throws(() => { styled.colors.background = "#000000"; }, TypeError);
+assert.deepEqual(PNG_SIZES, [256, 512, 1024, 2048]);
+for (const size of PNG_SIZES) {
+  const png = withOutput(styled, size);
+  assert.equal(png.modules, styled.modules);
+  assert.equal(png.colors, styled.colors);
+  assert.equal(adapter.scanability(png).style.moduleShape, "circle");
+  assert.equal(adapter.scanability(png).output.sizePx, size);
+  assert.equal(adapter.raster(png.output).sizeMode, "integer-modules");
+  assert.equal(withOutput(png, null).output.format, "svg");
+}
+assert.equal(styled.output.format, "svg");
+for (const invalid of [{ shape: "triangle" }, { themeId: "unknown" }, { errorCorrection: "X" },
+  { sizePx: 0 }, { sizePx: 513 }, { colors: { ...colors, foreground: "#xyz" } }]) {
+  assert.throws(() => createConfig({ ...base, ...invalid }));
+}
+console.log("Playground configuration and Web options: PASS");
 
 const html = await readFile(
   new URL("../../build/docs-site/playground.html", import.meta.url),
@@ -98,13 +133,27 @@ const elements = {
   preview: element({ hidden: true }),
   status: element(),
   "scanability-result": element(),
+  issues: element(),
+  metrics: element(),
+  checks: element(),
+  density: element(),
   output: element(),
   download: element({ disabled: true }),
   "generated-code": element(),
+  "code-language": element(),
   "platform-note": element(),
   "copy-code": element(),
   "copy-status": element(),
 };
+
+for (const id of ["shape", "ecc", "code-platform", "output"]) {
+  elements[id].querySelector = selector => {
+    assert.equal(selector, "input:checked");
+    return elements[id];
+  };
+}
+const actions = ["", "256", "512", "1024", "2048"].map(value => element({ value }));
+elements.download.querySelectorAll = () => actions;
 
 let forceAnalysisFailure = false;
 const testDocument = {
@@ -161,13 +210,17 @@ assert.match(elements["scanability-result"].textContent, /Minimum contrast:/);
 assert.match(elements["scanability-result"].textContent, /Pixels per module: unavailable/);
 
 // Canvas encoding is tested in a browser. Check selection and real diagnostics here.
-assert.match(html, /<select id="output">/);
+assert.match(html, /<fieldset id="download"/);
+assert.ok(html.includes('aria-label="Download SVG"'));
+assert.match(elements.metrics.textContent, /modules .*Contrast/);
+elements.checks.open = true;
+elements.checks.dispatch("toggle");
 for (const size of [256, 512, 1024, 2048]) {
-  assert.ok(html.includes(`<option value="${size}">`));
+  assert.ok(html.includes(`aria-label="Download PNG ${size} by ${size} pixels"`));
   elements.output.value = String(size);
   elements.output.dispatch("change");
   assert.equal(previewSvg(), expectedSvg());
-  assert.equal(elements.download.textContent, "Download PNG");
+  assert.equal(elements.download.disabled, false);
   const code = elements["generated-code"].textContent;
   assert.ok(code.includes(`new StyledQrExportOptions(${size}, "integer-modules")`));
   assert.ok(code.includes("await renderStyledQrPng(content, output, options)"));
@@ -177,11 +230,12 @@ for (const size of [256, 512, 1024, 2048]) {
   analysis.output = new StyledQrExportOptions(size, "integer-modules");
   const pixels = analyzeStyledQrScanability(initialContent, analysis).report.measurements.pixelsPerModule;
   assert.ok(pixels > 0);
+  assert.ok(elements.density.textContent.includes(`${size} px → ${pixels}`));
   assert.ok(elements["scanability-result"].textContent.split("\n").includes(`Pixels per module: ${pixels}`));
 }
 elements.output.value = "";
 elements.output.dispatch("change");
-assert.equal(elements.download.textContent, "Download SVG");
+elements.checks.open = false;
 assert.match(elements["generated-code"].textContent, /renderStyledQrSvg/);
 assert.match(elements["scanability-result"].textContent, /Pixels per module: unavailable/);
 
@@ -257,9 +311,23 @@ const platformCases = [
   ["web", "renderStyledQrSvg"],
 ];
 
+function tokenText(token) {
+  if (typeof token === "string") return token;
+  if (Array.isArray(token)) return token.map(tokenText).join("");
+  return tokenText(token.content);
+}
+
 for (const [platform, expected] of platformCases) {
   elements["code-platform"].value = platform;
   elements["code-platform"].dispatch("change");
+  assert.equal(elements.output.hidden, platform !== "web");
+  const source = elements["generated-code"].textContent;
+  const tokens = tokenizeExample(source, platform);
+  assert.equal(tokenText(tokens), source);
+  assert.ok(tokens.some(token => token.type === "keyword"), platform);
+  if (platform === "android-view") {
+    assert.ok(tokens.some(token => token.type === "tag"));
+  }
 
   assert.ok(
     elements["generated-code"].textContent.includes(expected),

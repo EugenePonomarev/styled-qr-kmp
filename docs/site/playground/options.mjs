@@ -1,0 +1,39 @@
+/** Shared by the Web renderer and the generated JavaScript example.
+ * @param {import("./config.mjs").PlaygroundConfig} config
+ */
+export function styleFields(config) {
+  return {
+    themeId: config.themeId,
+    errorCorrection: config.errorCorrection,
+    ...(config.modules.shape === null ? {} : { moduleShape: config.modules.shape }),
+    ...(config.colors === null ? {} : {
+      foregroundHex: config.colors.foreground,
+      backgroundHex: config.colors.background,
+    }),
+  };
+}
+
+// The entry module resolves the Web package path for both local and published builds.
+export function createOptionsAdapter({ StyledQrOptions, StyledQrExportOptions, StyledQrScanabilityOptions }) {
+  /** @param {import("./config.mjs").PlaygroundConfig} config */
+  function style(config) {
+    const options = new StyledQrOptions();
+    Object.assign(options, styleFields(config));
+    return options;
+  }
+
+  function raster(output) {
+    if (output.format !== "png") throw new TypeError("A PNG output size is required.");
+    return new StyledQrExportOptions(output.sizePx, output.sizeMode);
+  }
+
+  function scanability(config) {
+    const options = new StyledQrScanabilityOptions();
+    options.style = style(config);
+    if (config.output.format === "png") options.output = raster(config.output);
+    options.logoIsRendered = false;
+    return options;
+  }
+
+  return { style, raster, scanability };
+}
