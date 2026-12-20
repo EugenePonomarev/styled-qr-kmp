@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import vm from "node:vm";
+import { initPlayground } from "../../build/docs-site/playground/main.mjs";
 
 import {
   StyledQrOptions,
   StyledQrExportOptions,
-  renderStyledQrPng,
   StyledQrScanabilityOptions,
   analyzeStyledQrScanability,
   renderStyledQrSvg,
@@ -45,23 +44,8 @@ for (const fileName of expectedModules) {
   );
 }
 
-assert.ok(
-  html.includes("./web/styled-qr-kmp-qrcode-web.mjs"),
-  "Built playground does not reference the local Web module",
-);
-
-const scripts = [
-  ...html.matchAll(/<script\s+type="module">([\s\S]*?)<\/script>/g),
-];
-
-assert.equal(scripts.length, 1, "Expected one module script");
-
-const script = scripts[0][1].replace(
-  /import\s*\{[\s\S]*?\}\s*from\s*["'][^"']+["']\s*;/,
-  "",
-);
-
-assert.notEqual(script, scripts[0][1], "Could not remove the module import");
+assert.ok(html.includes('from "./playground/main.mjs"'));
+assert.ok(html.includes("initPlayground(document)"));
 
 function element(initial = {}) {
   const listeners = new Map();
@@ -123,41 +107,18 @@ const elements = {
 };
 
 let forceAnalysisFailure = false;
-const context = {
-  StyledQrOptions,
-  StyledQrExportOptions,
-  renderStyledQrPng,
-  StyledQrScanabilityOptions,
-  analyzeStyledQrScanability(...args) {
-    if (forceAnalysisFailure) throw new Error("Simulated analysis failure");
-    return analyzeStyledQrScanability(...args);
+const testDocument = {
+  querySelector(selector) {
+    assert.ok(selector.startsWith("#"), `Unexpected selector: ${selector}`);
+    const found = elements[selector.slice(1)];
+    assert.ok(found, `Unknown element: ${selector}`);
+    return found;
   },
-  renderStyledQrSvg,
-
-  document: {
-    querySelector(selector) {
-      assert.ok(selector.startsWith("#"), `Unexpected selector: ${selector}`);
-
-      const found = elements[selector.slice(1)];
-      assert.ok(found, `Unknown element: ${selector}`);
-      return found;
-    },
-  },
-
-  navigator: {
-    clipboard: {
-      async writeText() {},
-    },
-  },
-
-  Blob,
-  URL,
-  setTimeout,
-  console,
 };
 
-vm.runInNewContext(script, context, {
-  filename: "playground-preview.html",
+initPlayground(testDocument, (...args) => {
+  if (forceAnalysisFailure) throw new Error("Simulated analysis failure");
+  return analyzeStyledQrScanability(...args);
 });
 
 function previewSvg() {

@@ -14,11 +14,13 @@ internal val docsWebModules = listOf(
     "styled-qr-kmp-qrcode-web.mjs",
 )
 
-private const val LOCAL_PREVIEW_IMPORT =
-    "../../qrcode-web/build/packages/js/styled-qr-kmp-qrcode-web.mjs"
+internal const val PLAYGROUND_ENTRY = "playground/main.mjs"
 
-private const val SITE_PLAYGROUND_IMPORT =
-    "./web/styled-qr-kmp-qrcode-web.mjs"
+private const val LOCAL_PREVIEW_IMPORT =
+    "../../../qrcode-web/build/packages/js/styled-qr-kmp-qrcode-web.mjs"
+
+internal const val SITE_PLAYGROUND_IMPORT =
+    "../web/styled-qr-kmp-qrcode-web.mjs"
 
 private fun escapeHtml(value: String): String = buildString {
     value.forEach { character ->
@@ -593,8 +595,10 @@ internal fun buildDocsSite(
         }
     }
 
+    val entry = playgroundTemplate.resolveSibling(PLAYGROUND_ENTRY)
+    require(Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS)) { "Missing playground entry: $entry" }
     val playgroundSource = Files.readString(
-        playgroundTemplate,
+        entry,
         StandardCharsets.UTF_8,
     )
 
@@ -602,7 +606,7 @@ internal fun buildDocsSite(
         "Playground must contain exactly one local preview import"
     }
 
-    val playgroundHtml = playgroundSource.replace(
+    val playgroundModule = playgroundSource.replace(
         LOCAL_PREVIEW_IMPORT,
         SITE_PLAYGROUND_IMPORT,
     )
@@ -688,11 +692,9 @@ internal fun buildDocsSite(
         )
     }
 
-    Files.writeString(
-        output.resolve("playground.html"),
-        playgroundHtml,
-        StandardCharsets.UTF_8,
-    )
+    Files.createDirectories(output.resolve(PLAYGROUND_ENTRY).parent)
+    Files.writeString(output.resolve(PLAYGROUND_ENTRY), playgroundModule, StandardCharsets.UTF_8)
+    Files.copy(playgroundTemplate, output.resolve("playground.html"), StandardCopyOption.REPLACE_EXISTING)
 }
 
 fun main(args: Array<String>) {

@@ -39,6 +39,13 @@ class DocsSiteCheckTest {
         assertTrue(failure.message.orEmpty().contains("missing.html"))
     }
 
+    @Test
+    fun brokenPlaygroundImportIsReported() = withSite { site ->
+        Files.writeString(site.resolve(PLAYGROUND_ENTRY), "import './missing.mjs';")
+        val failure = assertFailsWith<IllegalArgumentException> { checkDocsSite(site) }
+        assertTrue(failure.message.orEmpty().contains("Web module import"))
+    }
+
     private fun withSite(block: (Path) -> Unit) {
         val temporaryDirectory = Files.createTempDirectory("styled-qr-docs-site-")
 
@@ -68,14 +75,17 @@ class DocsSiteCheckTest {
                 <body>
                   <a href="index.html">Home</a>
                   <script type="module">
-                    import "./../../qrcode-web/build/packages/js/styled-qr-kmp-qrcode-web.mjs";
+                    import { initPlayground } from "./playground/main.mjs";
                   </script>
                 </body>
                 </html>
-                """.trimIndent().replace(
-                    "./../../qrcode-web/",
-                    "../../qrcode-web/",
-                ) + "\n",
+                """.trimIndent() + "\n",
+            )
+            val entry = temporaryDirectory.resolve(PLAYGROUND_ENTRY)
+            Files.createDirectories(entry.parent)
+            Files.writeString(
+                entry,
+                """import { StyledQrOptions } from "../../../qrcode-web/build/packages/js/styled-qr-kmp-qrcode-web.mjs";""",
             )
 
             val generated = generateGallery(logoInputs)

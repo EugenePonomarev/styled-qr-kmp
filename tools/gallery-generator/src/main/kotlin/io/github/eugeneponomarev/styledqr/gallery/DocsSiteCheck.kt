@@ -36,6 +36,7 @@ internal fun checkDocsSite(siteDirectory: Path) {
     val expectedFiles = (
             SITE_PAGES +
                     "style.css" +
+                    PLAYGROUND_ENTRY +
                     docsWebModules.map { "web/$it" } +
                     "gallery/manifest.json" +
                     GalleryCatalog.recipes.map { "gallery/${it.fileName}" }
@@ -76,6 +77,13 @@ internal fun checkDocsSite(siteDirectory: Path) {
 
     val htmlByPage = SITE_PAGES.associateWith { page ->
         Files.readString(root.resolve(page), StandardCharsets.UTF_8)
+    }
+
+    require(htmlByPage.getValue("playground.html").contains("from \"./$PLAYGROUND_ENTRY\"")) {
+        "Missing playground entry import"
+    }
+    require(Files.readString(root.resolve(PLAYGROUND_ENTRY)).contains("from \"$SITE_PLAYGROUND_IMPORT\"")) {
+        "Missing site Web module import"
     }
 
     val idsByPage = htmlByPage.mapValues { (_, html) ->
