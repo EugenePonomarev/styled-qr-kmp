@@ -45,16 +45,68 @@
 
         <div id="presets" role="group" aria-label="Theme" hidden></div>
 
-        <div class="field">
-          <b>Module shape</b>
+        <section class="field modules" aria-labelledby="modules-title">
+          <div class="modules-heading">
+            <h2 id="modules-title">Modules</h2>
+            <button type="button" id="reset-modules">Reset modules</button>
+          </div>
+          <b>Shape</b>
           <fieldset class="choices" id="shape" aria-label="Module shape">
-          <label><input type="radio" name="shape" value="" checked><span>Default</span></label>
-          <label><input type="radio" name="shape" value="square"><span>Square</span></label>
-          <label><input type="radio" name="shape" value="rounded-square"><span>Rounded</span></label>
-          <label><input type="radio" name="shape" value="circle"><span>Circle</span></label>
-          <label><input type="radio" name="shape" value="diamond"><span>Diamond</span></label>
-        </fieldset>
-        </div>
+            <label><input type="radio" name="shape" value="" checked><span>Auto</span></label>
+            <label><input type="radio" name="shape" value="square"><span>Square</span></label>
+            <label><input type="radio" name="shape" value="rounded-square"><span>Rounded</span></label>
+            <label><input type="radio" name="shape" value="circle"><span>Circle</span></label>
+            <label><input type="radio" name="shape" value="diamond"><span>Diamond</span></label>
+          </fieldset>
+          <p class="shape-hint">Auto uses the shape from the selected theme.</p>
+          <div class="module-control">
+            <div class="modules-heading">
+              <label for="module-scale">Module scale (%)</label>
+              <button type="button" id="module-scale-reset" aria-label="Use theme default for module scale"></button>
+            </div>
+            <div class="module-inputs">
+              <input id="module-scale" type="range" min="55" max="100" step="1">
+              <input id="module-scale-number" type="number" min="55" max="100" step="1" required
+                     aria-label="Module scale in percent" aria-describedby="module-scale-error">
+            </div>
+            <p id="module-scale-error" class="module-error" hidden>Enter a whole number from 55 to 100. The last valid value is still in use.</p>
+          </div>
+          <div class="module-control" id="radius-group" hidden>
+            <div class="modules-heading">
+              <label for="corner-radius">Corner radius (%)</label>
+              <button type="button" id="corner-radius-reset" aria-label="Use theme default for corner radius"></button>
+            </div>
+            <div class="module-inputs">
+              <input id="corner-radius" type="range" min="0" max="50" step="1">
+              <input id="corner-radius-number" type="number" min="0" max="50" step="1" required
+                     aria-label="Corner radius in percent" aria-describedby="corner-radius-error">
+            </div>
+            <p id="corner-radius-error" class="module-error" hidden>Enter a whole number from 0 to 50. The last valid value is still in use.</p>
+          </div>
+          <div class="module-control">
+            <div class="modules-heading">
+              <b>Quiet zone</b>
+              <small id="zone-value"></small>
+            </div>
+            <fieldset class="choices" id="zone" aria-label="Quiet zone in modules" aria-describedby="zone-help">
+              <label><input type="radio" name="zone" value="" checked><span>Auto</span></label>
+              <label><input type="radio" name="zone" value="0"><span>0</span></label>
+              <label><input type="radio" name="zone" value="2"><span>2</span></label>
+              <label><input type="radio" name="zone" value="4"><span>4</span></label>
+              <label><input type="radio" name="zone" value="6"><span>6</span></label>
+              <label><input type="radio" name="zone" value="8"><span>8</span></label>
+              <label><input type="radio" name="zone" value="custom"><span>Custom</span></label>
+            </fieldset>
+            <div id="zone-custom" hidden>
+              <label for="zone-number">Modules per side</label>
+              <input type="number" id="zone-number" min="0" max="2147483647" step="1" required
+                     value="4" aria-describedby="zone-error">
+              <p id="zone-error" class="module-error" hidden>Enter a whole number from 0 to 2147483647. The last valid value is still in use.</p>
+            </div>
+            <p id="zone-help" class="shape-hint">Clear space on all four sides. Auto uses the theme default.</p>
+            <p id="zone-warning" role="status" hidden>Keep at least 4 modules of clear space for easier scanning.</p>
+          </div>
+        </section>
         <div class="field">
           <b>Minimum error correction</b>
           <fieldset class="choices" id="ecc" aria-label="Minimum error correction">

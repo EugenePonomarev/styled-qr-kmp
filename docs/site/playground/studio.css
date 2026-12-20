@@ -45,6 +45,7 @@ input[type=checkbox] { accent-color: var(--accent); }
 #presets button { font-size: 13px; padding: 9px 1px; }
 #presets img { display: block; margin: 0 auto 5px; width: 44px; height: 44px; }
 #presets [aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: #f1efff; }
+#preview.tight-zone { border-radius: 0; }
 .preview-frame {
   display: grid;
   place-items: center;
@@ -91,12 +92,56 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .choices input:checked + span { background: var(--ink); color: white; }
 .builder .choices label { flex: 1; }
 .builder .choices span { border: 1px solid var(--line); padding-inline: 9px; }
-#shape span::before {
-  content: ""; display: block; width: 14px; height: 14px;
-  background: currentColor; margin: 0 auto 6px;
+.modules { border-block: 1px solid var(--line); padding: 12px 0 16px; container-type: inline-size; }
+.modules-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+.modules-heading h2 { font-size: 23px; letter-spacing: -.04em; }
+#reset-modules { border: 0; padding: 11px 2px; font-size: 13px; color: var(--accent); }
+#reset-modules:hover { text-decoration: underline; }
+.shape-hint { margin-top: 8px; font-size: 13px; color: var(--muted); }
+.module-control { margin-top: 16px; }
+.module-control .modules-heading { margin: 0; }
+.module-control label { margin: 0; }
+.module-control button { padding: 10px 0; border: 0; color: var(--accent); font-size: 13px; }
+.module-control button:disabled { opacity: 1; color: var(--muted); font-weight: 400; }
+.module-control button:enabled:hover { text-decoration: underline; }
+.module-inputs { display: grid; grid-template-columns: minmax(0, 1fr) 80px; align-items: center; gap: 16px; }
+.module-inputs input { width: 100%; min-width: 0; height: 44px; margin: 0; }
+.module-inputs input[type=range] { accent-color: var(--accent); cursor: pointer; }
+.module-inputs input[type=number] {
+  font: 600 16px Arial, sans-serif; text-align: center; border: 1px solid var(--line); border-radius: 10px;
 }
-#shape [value=""] + span::before { background: repeating-conic-gradient(currentColor 0 25%, transparent 0 50%) 0 0 / 9px 9px; }
-#shape [value="rounded-square"] + span::before { border-radius: 4px; }
+.module-inputs input[aria-invalid=true] { border-color: #ae2424; }
+.module-error { color: #ae2424; font-size: 13px; margin-top: 4px; }
+#zone-value { color: var(--muted); font-size: 13px; }
+#zone span { padding-inline: 4px; font-size: 13px; }
+#zone input:checked + span { border-color: var(--accent); background: #f1efff; color: var(--accent); }
+#zone-custom { margin-top: 12px; }
+#zone-number { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
+#zone-number[aria-invalid=true] { border-color: #ae2424; }
+#zone-warning { margin: 8px 0 0; padding: 10px 12px; border-radius: 8px; color: #784000; background: #fff4dc; font-size: 14px; }
+@container (max-width: 460px) {
+  #zone label { flex-basis: 21%; }
+}
+#shape { gap: 7px; }
+#shape span { padding: 12px 2px; font-size: 13px; }
+#shape input:checked + span { border-color: var(--accent); color: var(--accent); background: #f1efff; }
+#shape span::before {
+  content: ""; display: block; width: 20px; height: 20px;
+  background: currentColor; margin: 0 auto 9px;
+}
+#shape [value=""] + span::before {
+  background: conic-gradient(currentColor 25%, transparent 0 50%, currentColor 0 75%, transparent 0);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+#shape [value="rounded-square"] + span::before { border-radius: 5px; }
+@container (max-width: 400px) {
+  #shape { gap: 4px; }
+  #shape span { font-size: 12px; }
+  #shape label { flex-basis: 62px; }
+}
+@container (max-width: 330px) {
+  #shape label { flex-basis: 28%; }
+}
 #shape [value="circle"] + span::before { border-radius: 50%; }
 #shape [value="diamond"] + span::before { transform: rotate(45deg) scale(.8); }
 .color-pair { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 6px; }

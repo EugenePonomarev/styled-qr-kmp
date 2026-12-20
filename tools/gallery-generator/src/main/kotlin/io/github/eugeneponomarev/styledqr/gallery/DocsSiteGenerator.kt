@@ -18,6 +18,7 @@ internal val playgroundAssets = listOf(
     "playground/logo.png",
     "playground/studio.css",
     "playground/config.mjs",
+    "playground/module-controls.mjs",
     "playground/options.mjs",
     "playground/codegen/android-view.mjs",
     "playground/codegen/compose.mjs",

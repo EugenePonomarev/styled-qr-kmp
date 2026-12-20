@@ -10,6 +10,7 @@ import { createExporter } from "../../build/docs-site/playground/exporter.mjs";
 import { initPlayground } from "../../build/docs-site/playground/main.mjs";
 
 import {
+  getStyledQrThemeIds as webThemeIds,
   StyledQrOptions,
   StyledQrExportOptions,
   StyledQrScanabilityOptions,
@@ -26,8 +27,86 @@ assert.equal(adapter.style(inherited).foregroundHex, null);
 assert.equal(adapter.scanability(inherited).output, null);
 assert.throws(() => adapter.raster(inherited.output), TypeError);
 
+// Exercise inherited and explicit settings through the real Web API.
+const overrides = { moduleScale: 0.8, roundedModuleRadiusFraction: 0.35, quietZoneModules: 6 };
+const modulesConfig = createConfig({ ...base, ...overrides, shape: "rounded-square" });
+const modulesPng = withOutput(modulesConfig, 512);
+const modulesAnalysis = adapter.scanability(modulesPng);
+const modulesReport = analyzeStyledQrScanability(base.content, modulesAnalysis).report;
+assert.equal(modulesReport.measurements.quietZoneModules, 6);
+assert.equal(modulesPng.modules, modulesConfig.modules);
+assert.ok(Object.isFrozen(modulesConfig.modules));
+for (const [key, value] of Object.entries(overrides)) {
+  assert.equal(adapter.style(inherited)[key], null);
+  assert.ok(!generateExample("web", inherited).code.includes(`options.${key} =`));
+  assert.equal(adapter.style(modulesConfig)[key], value);
+  assert.equal(modulesAnalysis.style[key], value);
+  assert.ok(generateExample("web", modulesPng).code.includes(`options.${key} = ${value};`));
+  const reset = createConfig({ ...base, ...overrides, [key]: null });
+  assert.deepEqual(reset.modules, { shape: null, ...overrides, [key]: null });
+  assert.equal(adapter.style(reset)[key], null);
+  for (const invalid of [NaN, Infinity, -Infinity, "0", false, -1]) {
+    assert.throws(() => createConfig({ ...base, [key]: invalid }), RangeError);
+  }
+}
+for (const invalid of [
+  { moduleScale: 0.549 }, { moduleScale: 1.001 }, { roundedModuleRadiusFraction: 0.501 },
+  { quietZoneModules: 1.5 }, { quietZoneModules: 2_147_483_648 },
+]) {
+  assert.throws(() => createConfig({ ...base, ...invalid }), RangeError);
+}
+for (const themeId of ["fintech", "coffee"]) {
+  const config = createConfig({ ...base, themeId });
+  const original = renderPreview(config, adapter, renderStyledQrSvg).svg;
+  assert.ok(original);
+  for (const [key, values] of Object.entries({
+    moduleScale: [0.55, 1], roundedModuleRadiusFraction: [0, 0.5], quietZoneModules: [0, 8],
+  })) {
+    for (const value of values) {
+      const changed = createConfig({ ...base, themeId, [key]: value });
+      assert.equal(adapter.style(changed)[key], value);
+      const result = renderPreview(changed, adapter, renderStyledQrSvg);
+      assert.ok(result.svg, result.message);
+      assert.notEqual(result.svg, original, key);
+    }
+  }
+}
+console.log("Module overrides, theme inheritance and Web rendering: PASS");
+
 const colors = { foreground: "#103456", background: "#ffffff" };
 const styled = createConfig({ ...base, colors, shape: "circle" });
+
+// Each platform should emit only the overrides used by the preview.
+const wedding = createConfig({
+  ...base, themeId: "wedding", shape: "circle", moduleScale: 0.77, quietZoneModules: 2,
+  colors: { foreground: "#3eab36", background: "#ffffff" },
+});
+const boundary = createConfig({
+  ...base, shape: "rounded-square", moduleScale: 1, roundedModuleRadiusFraction: 0, quietZoneModules: 0,
+});
+for (const platform of ["android", "android-view", "compose", "ios", "web"]) {
+  const kotlin = !["ios", "web"].includes(platform);
+  const prefix = kotlin ? "configuration." : "options.";
+  const assignments = config => generateExample(platform, config).code.split("\n")
+    .map(line => line.trim().replace(/;$/, ""))
+    .filter(line => /\.(moduleScale|roundedModuleRadiusFraction|quietZoneModules) = /.test(line));
+  assert.deepEqual(assignments(inherited), [], platform);
+  assert.deepEqual(assignments(wedding), [
+    prefix + "moduleScale = 0.77",
+    prefix + "quietZoneModules = 2",
+  ], platform);
+  assert.deepEqual(assignments(boundary), [
+    prefix + "moduleScale = " + (kotlin ? "1.0" : "1"),
+    prefix + "roundedModuleRadiusFraction = " + (kotlin ? "0.0" : "0"),
+    prefix + "quietZoneModules = 0",
+  ], platform);
+  assert.deepEqual(assignments(modulesPng), [
+    prefix + "moduleScale = 0.8",
+    prefix + "roundedModuleRadiusFraction = 0.35",
+    prefix + "quietZoneModules = 6",
+  ], platform);
+}
+console.log("Module overrides in five platform examples: PASS");
 
 // Platform examples must work without a document or a renderer.
 const pngExample = withOutput(styled, 512);
@@ -169,12 +248,14 @@ function element(initial = {}) {
     classList: {
       add() {},
       remove() {},
+      toggle() {},
     },
 
     addEventListener(name, callback) {
       listeners.set(name, callback);
     },
 
+    setAttribute(name, value) { this[name] = value; },
     removeAttribute(name) {
       if (name === "src") {
         this.src = "";
@@ -198,6 +279,15 @@ const elements = {
   content: element({ value: initialContent }),
   theme: element({ value: "fintech" }),
   shape: element({ value: "" }),
+  reset: element(),
+  "reset-modules": element(),
+  "radius-group": element(),
+  zone: element(),
+  "zone-value": element(),
+  "zone-number": element(),
+  "zone-custom": element(),
+  "zone-error": element(),
+  "zone-warning": element(),
   ecc: element({ value: "H" }),
   "code-platform": element({ value: "web" }),
   "custom-colors": element(),
@@ -219,7 +309,11 @@ const elements = {
   "copy-status": element(),
 };
 
-for (const id of ["shape", "ecc", "code-platform", "output"]) {
+for (const id of ["module-scale", "corner-radius"]) {
+  for (const suffix of ["", "-number", "-reset", "-error"]) elements[id + suffix] = element();
+}
+
+for (const id of ["zone", "shape", "ecc", "code-platform", "output"]) {
   elements[id].querySelector = selector => {
     assert.equal(selector, "input:checked");
     return elements[id];
@@ -321,6 +415,91 @@ assert.equal(elements.download.disabled, false);
 forceAnalysisFailure = false;
 elements.content.dispatch("input");
 assert.match(elements["scanability-result"].textContent, /No errors found/);
+
+// Verify displayed defaults against the bundled engine for every theme.
+for (const themeId of webThemeIds()) {
+  elements.theme.value = themeId;
+  elements.theme.dispatch("change");
+  const explicit = new StyledQrOptions();
+  explicit.themeId = themeId;
+  explicit.errorCorrection = elements.ecc.value;
+  explicit.moduleScale = Number(elements["module-scale"].value) / 100;
+  explicit.roundedModuleRadiusFraction = Number(elements["corner-radius"].value) / 100;
+  const expected = renderStyledQrSvg(initialContent, explicit).svg;
+  assert.ok(expected && expected === previewSvg(), themeId);
+  explicit.moduleShape = "rounded-square";
+  const rounded = renderStyledQrSvg(initialContent, explicit).svg === expected;
+  assert.equal(elements["radius-group"].hidden, !rounded, themeId);
+  assert.doesNotMatch(elements["generated-code"].textContent, /options\.(moduleScale|roundedModuleRadiusFraction)/);
+}
+elements.theme.value = "fintech";
+elements.theme.dispatch("change");
+elements["module-scale"].value = "75";
+elements["module-scale"].dispatch("input");
+elements["corner-radius"].value = "0";
+elements["corner-radius"].dispatch("input");
+assert.match(elements["generated-code"].textContent, /options\.roundedModuleRadiusFraction = 0;/);
+elements.shape.value = "circle";
+elements.shape.dispatch("change");
+assert.ok(elements["radius-group"].hidden);
+assert.doesNotMatch(elements["generated-code"].textContent, /roundedModuleRadiusFraction/);
+elements.shape.value = "";
+elements.shape.dispatch("change");
+assert.equal(elements["corner-radius"].value, "0");
+elements["corner-radius-reset"].dispatch("click");
+assert.equal(elements["module-scale"].value, "75");
+assert.equal(elements["corner-radius"].value, "22");
+elements["module-scale-reset"].dispatch("click");
+assert.equal(elements["module-scale"].value, "90");
+console.log("Module scale, corner radius and theme defaults: PASS");
+
+// An explicit four-module margin is distinct from inheriting the theme.
+for (const zone of ["0", "2", "4", "6", "8", ""]) {
+  elements.zone.value = zone;
+  elements.zone.dispatch("change");
+  const count = zone === "" ? 4 : Number(zone);
+  assert.ok(elements["scanability-result"].textContent.includes(`Quiet zone: ${count} modules per side`));
+  assert.equal(elements["zone-warning"].hidden, count >= 4);
+  const code = elements["generated-code"].textContent;
+  if (zone === "") assert.doesNotMatch(code, /options\.quietZoneModules/);
+  else assert.ok(code.includes(`options.quietZoneModules = ${count};`));
+}
+elements.zone.value = "custom";
+elements.zone.dispatch("change");
+assert.equal(elements["zone-custom"].hidden, false);
+const margin = elements["zone-number"];
+Object.assign(margin, { value: "3", valueAsNumber: 3, validity: { valid: true } });
+margin.dispatch("input");
+assert.equal(elements["zone-warning"].hidden, false);
+assert.match(elements["generated-code"].textContent, /options\.quietZoneModules = 3;/);
+const lastValid = previewSvg();
+margin.value = "-1";
+margin.validity.valid = false;
+margin.dispatch("input");
+assert.equal(elements["zone-error"].hidden, false);
+assert.equal(previewSvg(), lastValid);
+margin.dispatch("blur");
+assert.equal(margin.value, "3");
+elements.zone.value = "";
+elements.zone.dispatch("change");
+console.log("Quiet zone presets, custom input and inheritance: PASS");
+
+// Auto follows the current theme without emitting an explicit shape.
+for (const shape of ["square", "rounded-square", "circle", "diamond", ""]) {
+  elements.shape.value = shape;
+  elements.shape.dispatch("change");
+  const options = new StyledQrOptions();
+  options.themeId = elements.theme.value;
+  options.errorCorrection = elements.ecc.value;
+  if (shape) options.moduleShape = shape;
+  const expected = renderStyledQrSvg(initialContent, options).svg;
+  assert.ok(expected);
+  assert.equal(decodeURIComponent(elements.preview.src.split(",")[1]), expected);
+  const example = elements["generated-code"].textContent;
+  if (shape) assert.ok(example.includes(`options.moduleShape = "${shape}";`));
+  else assert.doesNotMatch(example, /options\.moduleShape/);
+}
+console.log("Module shape choices and Auto: PASS");
 
 // Theme, shape, ECC and custom colors must affect the real preview.
 elements.theme.value = "aurora";
@@ -451,7 +630,13 @@ if (process.argv.includes("--emit-kotlin")) {
   // that require escaping in Kotlin.
   elements.content.value = 'Привет, $QR "example" \\path\n😀';
   elements.theme.value = "aurora";
-  elements.shape.value = "circle";
+  elements.shape.value = "rounded-square";
+  elements["module-scale"].value = "77";
+  elements["module-scale"].dispatch("input");
+  elements["corner-radius"].value = "35";
+  elements["corner-radius"].dispatch("input");
+  elements.zone.value = "6";
+  elements.zone.dispatch("change");
   elements.ecc.value = "Q";
 
   elements["custom-colors"].checked = true;
@@ -464,7 +649,7 @@ if (process.argv.includes("--emit-kotlin")) {
   const generatedKotlin = elements["generated-code"].textContent;
 
   assert.ok(generatedKotlin.includes("QrThemes.Aurora"));
-  assert.ok(generatedKotlin.includes("QrModuleShape.Circle"));
+  assert.ok(generatedKotlin.includes("QrModuleShape.RoundedSquare"));
   assert.ok(generatedKotlin.includes("QrErrorCorrectionLevel.Q"));
 
   const fixtureDirectory = new URL(
@@ -501,6 +686,9 @@ if (process.argv.includes("--emit-kotlin")) {
     "    fun generatedExampleProducesSvg() {",
     indentedBody,
     "",
+    "        kotlin.test.assertEquals(0.77, style.moduleScale)",
+    "        kotlin.test.assertEquals(0.35, style.roundedModuleRadiusFraction)",
+    "        kotlin.test.assertEquals(6, style.quietZoneModules)",
     "        val actualSvg = kotlin.test.assertNotNull(svg)",
     '        kotlin.test.assertTrue(actualSvg.startsWith("<svg"))',
     "    }",
@@ -527,7 +715,7 @@ if (process.argv.includes("--emit-kotlin")) {
     "Generated Compose theme is missing",
   );
   assert.ok(
-    generatedCompose.includes("QrModuleShape.Circle"),
+    generatedCompose.includes("QrModuleShape.RoundedSquare"),
     "Generated Compose shape is missing",
   );
 

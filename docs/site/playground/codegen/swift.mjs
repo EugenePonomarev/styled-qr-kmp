@@ -46,6 +46,17 @@ export function makeSwiftCode(config) {
     );
   }
 
+  const { moduleScale, roundedModuleRadiusFraction, quietZoneModules } = config.modules;
+  if (moduleScale !== null) {
+    lines.push(`    options.moduleScale = ${moduleScale}`);
+  }
+  if (roundedModuleRadiusFraction !== null) {
+    lines.push(`    options.roundedModuleRadiusFraction = ${roundedModuleRadiusFraction}`);
+  }
+  if (quietZoneModules !== null) {
+    lines.push(`    options.quietZoneModules = ${quietZoneModules}`);
+  }
+
   if (config.colors !== null) {
     lines.push(
       `    options.foregroundHex = ${swiftString(config.colors.foreground)}`,

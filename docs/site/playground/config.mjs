@@ -9,6 +9,30 @@ function choice(name, value, allowed) {
   return value;
 }
 
+function optionalNumber(name, value, min, max) {
+  if (value === null) return null;
+  if (!Number.isFinite(value) || value < min || value > max) {
+    throw new RangeError(`${name} must be a finite number between ${min} and ${max}.`);
+  }
+  return value;
+}
+
+// Keep overrides separate from theme defaults. Zero is a valid radius or margin.
+function createModules({ shape = null, moduleScale = null, roundedModuleRadiusFraction = null,
+  quietZoneModules = null }) {
+  // Web accepts a Kotlin Int. The renderer checks the total size for the actual QR matrix.
+  if (quietZoneModules !== null &&
+      (!Number.isInteger(quietZoneModules) || quietZoneModules < 0 || quietZoneModules > 2_147_483_647)) {
+    throw new RangeError("quietZoneModules must be a non-negative 32-bit signed integer.");
+  }
+  return Object.freeze({
+    shape: choice("module shape", shape, shapes),
+    moduleScale: optionalNumber("moduleScale", moduleScale, 0.55, 1),
+    roundedModuleRadiusFraction: optionalNumber("roundedModuleRadiusFraction", roundedModuleRadiusFraction, 0, 0.5),
+    quietZoneModules,
+  });
+}
+
 function hex(value) {
   if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value)) {
     throw new TypeError("Expected a six-digit hex color.");
@@ -30,19 +54,20 @@ export function createOutput(sizePx) {
  * @property {string} content Unmodified payload, including whitespace.
  * @property {string} themeId
  * @property {"L"|"M"|"Q"|"H"} errorCorrection Requested minimum.
- * @property {{shape: string|null}} modules Null inherits the theme.
+ * @property {ReturnType<typeof createModules>} modules Each null field inherits the theme.
  * @property {{foreground: string, background: string}|null} colors
  * @property {ReturnType<typeof createOutput>} output
  */
 
 /** @returns {PlaygroundConfig} */
-export function createConfig({ content, themeId, errorCorrection, shape = null, colors = null, sizePx = null }) {
+export function createConfig(input) {
+  const { content, themeId, errorCorrection, colors = null, sizePx = null } = input;
   if (typeof content !== "string") throw new TypeError("Expected text content.");
   return Object.freeze({
     content,
     themeId: choice("theme", themeId, themes),
     errorCorrection: choice("error correction", errorCorrection, corrections),
-    modules: Object.freeze({ shape: choice("module shape", shape, shapes) }),
+    modules: createModules(input),
     colors: colors === null ? null : Object.freeze({
       foreground: hex(colors.foreground),
       background: hex(colors.background),
