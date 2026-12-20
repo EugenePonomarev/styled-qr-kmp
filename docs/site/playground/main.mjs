@@ -1,0 +1,254 @@
+import { renderPreview } from "./renderer.mjs";
+import { createExporter, browserDownload } from "./exporter.mjs";
+import { createChecks } from "./scanability.mjs";
+import { createConfig, withOutput } from "./config.mjs";
+import { generateExample } from "./codegen/index.mjs";
+import { createOptionsAdapter } from "./options.mjs";
+import * as web from "../../../qrcode-web/build/packages/js/styled-qr-kmp-qrcode-web.mjs";
+
+const adapter = createOptionsAdapter(web);
+
+export function initPlayground(document, analyze = web.analyzeStyledQrScanability) {
+  const content = document.querySelector("#content");
+  const theme = document.querySelector("#theme");
+  const shapeGroup = document.querySelector("#shape");
+  const shapeValue = () => shapeGroup.querySelector("input:checked").value;
+  const eccGroup = document.querySelector("#ecc");
+  const eccValue = () => eccGroup.querySelector("input:checked").value;
+  const codePlatformGroup = document.querySelector("#code-platform");
+  const codePlatformValue = () => codePlatformGroup.querySelector("input:checked").value;
+
+  const customColors = document.querySelector("#custom-colors");
+  const foreground = document.querySelector("#foreground");
+  const background = document.querySelector("#background");
+
+  const preview = document.querySelector("#preview");
+  const status = document.querySelector("#status");
+  const outputGroup = document.querySelector("#output");
+  const outputValue = () => outputGroup.querySelector("input:checked").value;
+  const exporter = createExporter(adapter, web.renderStyledQrPng, browserDownload(document));
+
+  const download = document.querySelector("#download");
+  const scanabilityResult = document.querySelector("#scanability-result");
+
+  const generatedCode = document.querySelector("#generated-code");
+  const copyCode = document.querySelector("#copy-code");
+  const copyStatus = document.querySelector("#copy-status");
+  const platformNote = document.querySelector("#platform-note");
+
+  let currentSvg = null;
+  let describeChecks;
+  let currentConfig;
+
+  function readConfig() {
+    const size = outputValue();
+    return createConfig({
+      content: content.value,
+      themeId: theme.value,
+      errorCorrection: eccValue(),
+      shape: shapeValue() || null,
+      colors: customColors.checked
+        ? { foreground: foreground.value, background: background.value }
+        : null,
+      sizePx: size === "" ? null : Number(size),
+    });
+  }
+
+  const codeLanguage = document.querySelector("#code-language");
+  let highlight;
+  let copyRevision = 0;
+  let copyTimer;
+
+  function updateCodeExample(config) {
+    copyRevision++;
+    clearTimeout(copyTimer);
+    copyCode.textContent = "Copy";
+    const platform = codePlatformValue();
+    const example = generateExample(platform, config);
+    codeLanguage.textContent = example.language;
+    outputGroup.hidden = platform !== "web";
+    generatedCode.textContent = example.code;
+    platformNote.textContent = example.note;
+    copyStatus.textContent = "";
+    highlight?.(generatedCode, platform);
+  }
+
+  const metrics = document.querySelector("#metrics");
+  const issues = document.querySelector("#issues");
+  const checks = document.querySelector("#checks");
+  const density = document.querySelector("#density");
+
+  function updateScanability(config) {
+    const report = describeChecks(config.output, checks.open);
+    metrics.textContent = report.metrics;
+    issues.textContent = report.issues;
+    density.textContent = report.density;
+    scanabilityResult.textContent = report.details;
+  }
+
+  function setStatus({ failed, message }) {
+    if (failed) status.classList.add("error");
+    else status.classList.remove("error");
+    status.textContent = message;
+  }
+
+  function updatePreview() {
+    exporter.invalidate();
+    download.removeAttribute("aria-busy");
+    const config = readConfig();
+    currentConfig = config;
+    foreground.disabled = config.colors === null;
+    background.disabled = config.colors === null;
+
+    updateCodeExample(config);
+    const result = renderPreview(config, adapter, web.renderStyledQrSvg);
+    currentSvg = result.svg;
+    download.disabled = !currentSvg;
+    preview.hidden = !currentSvg;
+    if (currentSvg) preview.src = result.src;
+    else preview.removeAttribute("src");
+    setStatus(result);
+
+    describeChecks = createChecks(config, adapter, analyze);
+    updateScanability(config);
+  }
+
+  function selectOutput(size) {
+    const config = withOutput(currentConfig, size === "" ? null : Number(size));
+    currentConfig = config;
+    updateCodeExample(config);
+    updateScanability(config);
+    return config;
+  }
+
+  async function downloadImage(size) {
+    if (currentSvg == null || download.disabled) return;
+    const selected = Array.from(outputGroup.querySelectorAll("input")).find(input => input.value === size);
+    selected.checked = true;
+    const config = selectOutput(size);
+    download.disabled = true;
+    download.setAttribute("aria-busy", "true");
+    if (config.output.format === "png") {
+      setStatus({ failed: false, message: `Preparing PNG · ${size} px…` });
+    }
+    const result = await exporter.download(config, currentSvg);
+    if (!result) return;
+    download.disabled = false;
+    download.removeAttribute("aria-busy");
+    setStatus(result);
+  }
+
+  async function copyGeneratedCode() {
+    const request = ++copyRevision;
+    clearTimeout(copyTimer);
+    try {
+      await navigator.clipboard.writeText(generatedCode.textContent);
+      if (request !== copyRevision) return;
+      copyCode.textContent = "Copied";
+      copyStatus.textContent = "Code copied.";
+    } catch {
+      if (request !== copyRevision) return;
+      copyCode.textContent = "Copy failed";
+      copyStatus.textContent =
+        "Could not copy automatically. Select and copy the code above.";
+    }
+    copyTimer = setTimeout(() => {
+      copyCode.textContent = "Copy";
+      copyStatus.textContent = "";
+    }, 2000);
+  }
+
+  content.addEventListener("input", updatePreview);
+  theme.addEventListener("change", updatePreview);
+  shapeGroup.addEventListener("change", updatePreview);
+  eccGroup.addEventListener("change", updatePreview);
+  codePlatformGroup.addEventListener("change", () => updateCodeExample(currentConfig));
+
+  customColors.addEventListener("change", updatePreview);
+  foreground.addEventListener("input", updatePreview);
+  background.addEventListener("input", updatePreview);
+
+  outputGroup.addEventListener("change", () => {
+    selectOutput(outputValue());
+  });
+  checks.addEventListener("toggle", () => updateScanability(currentConfig));
+  for (const button of download.querySelectorAll("button[value]")) {
+    button.addEventListener("click", () => downloadImage(button.value));
+  }
+  copyCode.addEventListener("click", copyGeneratedCode);
+
+  updatePreview();
+
+  // Keep the QR engine and plain-text examples usable without the optional highlighter.
+  if (generatedCode.ownerDocument) {
+    import("./highlight.mjs").then(({ highlightExample }) => {
+      highlight = highlightExample;
+      highlight(generatedCode, codePlatformValue());
+    }).catch(() => {
+      console.warn("Syntax highlighting unavailable. Showing plain text.");
+    });
+  }
+}
+
+export function initStudioControls(document) {
+  const override = document.getElementById("custom-colors");
+  for (const id of ["foreground", "background"]) {
+    const picker = document.getElementById(id);
+    const hex = document.getElementById(id + "-hex");
+    function sync() {
+      hex.disabled = !override.checked;
+      hex.value = picker.value.toUpperCase();
+      hex.removeAttribute("aria-invalid");
+    }
+    picker.addEventListener("input", sync);
+    override.addEventListener("change", sync);
+    hex.addEventListener("input", () => {
+      if (!/^#?[a-f0-9]{6}$/i.test(hex.value)) {
+        hex.setAttribute("aria-invalid", "true");
+        return;
+      }
+      picker.value = "#" + hex.value.slice(-6);
+      picker.dispatchEvent(new Event("input"));
+    });
+    hex.addEventListener("blur", sync);
+    sync();
+  }
+  const theme = document.getElementById("theme");
+  const presets = document.getElementById("presets");
+  const assets = new URL(document.body.dataset.gallery, document.baseURI);
+  const syncPresets = () => {
+    for (const button of presets.children) {
+      button.setAttribute("aria-pressed", String(button.value === theme.value));
+    }
+  };
+  for (const option of theme.options) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.value = option.value;
+    const image = document.createElement("img");
+    image.alt = "";
+    image.src = new URL(`theme-${option.value}.svg`, assets);
+    button.append(image, option.text);
+    button.addEventListener("click", () => {
+      theme.value = option.value;
+      theme.dispatchEvent(new Event("change"));
+    });
+    presets.append(button);
+  }
+  theme.addEventListener("change", syncPresets);
+  syncPresets();
+  document.getElementById("theme-field").hidden = true;
+  presets.hidden = false;
+  document.getElementById("reset").addEventListener("click", () => {
+    for (const select of document.querySelectorAll(".builder select")) {
+      select.selectedIndex = Array.from(select.options).findIndex(option => option.defaultSelected);
+      if (select.selectedIndex < 0) select.selectedIndex = 0;
+    }
+    for (const input of document.querySelectorAll(".builder input, #output input")) {
+      if (input.type === "checkbox" || input.type === "radio") input.checked = input.defaultChecked;
+      else input.value = input.defaultValue;
+    }
+    override.dispatchEvent(new Event("change"));
+    syncPresets();
+  });
+}

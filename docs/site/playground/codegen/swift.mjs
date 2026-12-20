@@ -1,0 +1,75 @@
+import { swiftString } from "./escaping.mjs";
+
+export function makeSwiftCode(config) {
+  // QrThemes.shared.all is defined in this order in the shared library.
+  const themeIndexes = {
+    aurora: 0,
+    fintech: 1,
+    minimal: 2,
+    neon: 3,
+    wedding: 4,
+    coffee: 5,
+    cyber: 6,
+  };
+
+  const swiftShapes = {
+    square: "square",
+    "rounded-square": "roundedsquare",
+    circle: "circle",
+    diamond: "diamond",
+  };
+
+  const swiftContent = swiftString(config.content);
+
+  if (swiftContent == null) {
+    return "// The input contains an invalid Unicode surrogate.\n" +
+      "// Replace it before generating a Swift example.";
+  }
+
+  const lines = [
+    "import UIKit",
+    "import StyledQrKmp",
+    "",
+    "@MainActor",
+    "func makeQrImage() -> QrImageRenderResult {",
+    `    let content = ${swiftContent}`,
+    `    let theme = QrThemes.shared.all[${themeIndexes[config.themeId]}]`,
+    "    let baseStyle = theme.createStyle(logo: nil)",
+    "    let options = QrStyleConfiguration.companion.fromStyle(",
+    "        style: baseStyle",
+    "    )",
+  ];
+
+  if (config.modules.shape !== null) {
+    lines.push(
+      `    options.moduleShape = .${swiftShapes[config.modules.shape]}`,
+    );
+  }
+
+  if (config.colors !== null) {
+    lines.push(
+      `    options.foregroundHex = ${swiftString(config.colors.foreground)}`,
+    );
+    lines.push(
+      `    options.backgroundHex = ${swiftString(config.colors.background)}`,
+    );
+  }
+
+  lines.push(
+    "",
+    "    return StyledQrImageRenderer().renderWithOptions(",
+    "        content: content,",
+    "        options: options,",
+    "        sizePoints: 240.0,",
+    `        errorCorrection: .${config.errorCorrection.toLowerCase()},`,
+    "        scale: 0.0,",
+    "        logo: nil",
+    "    )",
+    "}",
+    "",
+    "// Use result.image on success; inspect result.error on failure.",
+    "// result.isEmpty indicates valid blank content.",
+  );
+
+  return lines.join("\n");
+}

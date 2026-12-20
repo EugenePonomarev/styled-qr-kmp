@@ -143,6 +143,8 @@ tasks.register<JavaExec>("assembleDocsSite") {
         .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.file(playgroundTemplate)
         .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(rootProject.layout.projectDirectory.dir("docs/site/playground"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(webPackageDirectory)
         .withPathSensitivity(PathSensitivity.RELATIVE)
 

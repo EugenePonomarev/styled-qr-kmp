@@ -1,0 +1,28 @@
+import { kotlinString } from "./escaping.mjs";
+import { kotlinStyle } from "./kotlin-style.mjs";
+
+export function makeComposeCode(config) {
+  return [
+    "import androidx.compose.runtime.Composable",
+    "import androidx.compose.foundation.layout.size",
+    "import androidx.compose.ui.Modifier",
+    "import androidx.compose.ui.unit.dp",
+    "import io.github.eugeneponomarev.styledqr.compose.StyledQrCode",
+    "import io.github.eugeneponomarev.styledqr.core.QrErrorCorrectionLevel",
+    "import io.github.eugeneponomarev.styledqr.render.QrModuleShape",
+    "import io.github.eugeneponomarev.styledqr.render.QrStyleConfiguration",
+    "import io.github.eugeneponomarev.styledqr.theme.QrThemes",
+    "",
+    "@Composable",
+    "fun QrExample() {",
+    ...kotlinStyle(config, "    "),
+    "",
+    "    StyledQrCode(",
+    `        content = ${kotlinString(config.content)},`,
+    "        modifier = Modifier.size(240.dp),",
+    `        errorCorrection = QrErrorCorrectionLevel.${config.errorCorrection},`,
+    "        style = style,",
+    "    )",
+    "}",
+  ].join("\n");
+}

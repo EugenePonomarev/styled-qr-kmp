@@ -14,11 +14,32 @@ internal val docsWebModules = listOf(
     "styled-qr-kmp-qrcode-web.mjs",
 )
 
-private const val LOCAL_PREVIEW_IMPORT =
-    "../../qrcode-web/build/packages/js/styled-qr-kmp-qrcode-web.mjs"
+internal val playgroundAssets = listOf(
+    "playground/logo.png",
+    "playground/studio.css",
+    "playground/config.mjs",
+    "playground/options.mjs",
+    "playground/codegen/android-view.mjs",
+    "playground/codegen/compose.mjs",
+    "playground/codegen/escaping.mjs",
+    "playground/codegen/index.mjs",
+    "playground/codegen/javascript.mjs",
+    "playground/codegen/kotlin-style.mjs",
+    "playground/codegen/kotlin.mjs",
+    "playground/codegen/swift.mjs",
+    "playground/renderer.mjs",
+    "playground/exporter.mjs",
+    "playground/scanability.mjs",
+    "playground/highlight.mjs",
+    "playground/prism.mjs",
+)
+internal const val PLAYGROUND_ENTRY = "playground/main.mjs"
 
-private const val SITE_PLAYGROUND_IMPORT =
-    "./web/styled-qr-kmp-qrcode-web.mjs"
+private const val LOCAL_PREVIEW_IMPORT =
+    "../../../qrcode-web/build/packages/js/styled-qr-kmp-qrcode-web.mjs"
+
+internal const val SITE_PLAYGROUND_IMPORT =
+    "../web/styled-qr-kmp-qrcode-web.mjs"
 
 private fun escapeHtml(value: String): String = buildString {
     value.forEach { character ->
@@ -593,8 +614,10 @@ internal fun buildDocsSite(
         }
     }
 
+    val entry = playgroundTemplate.resolveSibling(PLAYGROUND_ENTRY)
+    require(Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS)) { "Missing playground entry: $entry" }
     val playgroundSource = Files.readString(
-        playgroundTemplate,
+        entry,
         StandardCharsets.UTF_8,
     )
 
@@ -602,7 +625,7 @@ internal fun buildDocsSite(
         "Playground must contain exactly one local preview import"
     }
 
-    val playgroundHtml = playgroundSource.replace(
+    val playgroundModule = playgroundSource.replace(
         LOCAL_PREVIEW_IMPORT,
         SITE_PLAYGROUND_IMPORT,
     )
@@ -688,11 +711,18 @@ internal fun buildDocsSite(
         )
     }
 
-    Files.writeString(
-        output.resolve("playground.html"),
-        playgroundHtml,
-        StandardCharsets.UTF_8,
-    )
+    Files.createDirectories(output.resolve(PLAYGROUND_ENTRY).parent)
+    playgroundAssets.forEach { asset ->
+        val source = playgroundTemplate.resolveSibling(asset)
+        require(Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) { "Missing asset: $asset" }
+        val target = output.resolve(asset)
+        Files.createDirectories(target.parent)
+        Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING)
+    }
+    Files.writeString(output.resolve(PLAYGROUND_ENTRY), playgroundModule, StandardCharsets.UTF_8)
+    val html = Files.readString(playgroundTemplate)
+        .replace("""data-gallery="../gallery/"""", """data-gallery="gallery/"""")
+    Files.writeString(output.resolve("playground.html"), html, StandardCharsets.UTF_8)
 }
 
 fun main(args: Array<String>) {
