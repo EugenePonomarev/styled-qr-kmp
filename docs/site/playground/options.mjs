@@ -2,11 +2,12 @@
  * @param {import("./config.mjs").PlaygroundConfig} config
  */
 export function styleFields(config) {
-  const { shape, moduleScale, roundedModuleRadiusFraction, quietZoneModules } = config.modules;
+  const { shape, functionPatternStyle, moduleScale, roundedModuleRadiusFraction, quietZoneModules } = config.modules;
   return {
     themeId: config.themeId,
     errorCorrection: config.errorCorrection,
     ...(shape === null ? {} : { moduleShape: shape }),
+    ...(functionPatternStyle === null ? {} : { functionPatternStyle }),
     ...(moduleScale === null ? {} : { moduleScale }),
     ...(roundedModuleRadiusFraction === null ? {} : { roundedModuleRadiusFraction }),
     ...(quietZoneModules === null ? {} : { quietZoneModules }),

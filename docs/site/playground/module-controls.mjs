@@ -116,11 +116,22 @@ export function createModuleControls(document, refresh) {
   const scale = percentControl(document, "module-scale", refresh);
   const radius = percentControl(document, "corner-radius", refresh);
   const zone = quietZoneControl(document, refresh);
+  const diamondTip = document.querySelector("#diamond-tip");
+  const patterns = document.querySelector("#patterns");
+  const help = document.querySelector("#pattern-help");
+  const descriptions = {
+    "": "Auto uses the theme’s function pattern style.",
+    "match-data-modules": "Timing and alignment patterns follow the data modules.",
+    "preserve-finders-and-alignment": "Alignment markers stay square. Timing modules follow the data style.",
+    "preserve-all": "Timing, alignment and other function modules stay square and full size.",
+  };
+  patterns.addEventListener("change", refresh);
   const radiusGroup = document.querySelector("#radius-group");
   function clear() {
     scale.clear();
     radius.clear();
     zone.clear();
+    patterns.querySelector('input[value=""]').checked = true;
   }
   // The studio reset handlers subsequently dispatch a single preview update.
   document.querySelector("#reset").addEventListener("click", clear);
@@ -128,15 +139,20 @@ export function createModuleControls(document, refresh) {
 
   return function readModules(themeId, shape) {
     const theme = themes[themeId];
-    const rounded = (shape || theme.shape) === "rounded-square";
+    const effectiveShape = shape || theme.shape;
+    diamondTip.hidden = effectiveShape !== "diamond";
     scale.show(theme.scale);
     radius.show(22);
-    radiusGroup.hidden = !rounded;
+    radiusGroup.hidden = effectiveShape !== "rounded-square";
+    const pattern = patterns.querySelector("input:checked").value;
+    const hint = descriptions[pattern] + " Corner markers are styled separately.";
+    if (help.textContent !== hint) help.textContent = hint;
     return {
       shape: shape || null,
+      functionPatternStyle: pattern || null,
       moduleScale: scale.fraction(),
       quietZoneModules: zone.read(),
-      roundedModuleRadiusFraction: rounded ? radius.fraction() : null,
+      roundedModuleRadiusFraction: effectiveShape === "rounded-square" ? radius.fraction() : null,
     };
   };
 }

@@ -112,13 +112,20 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 }
 .module-inputs input[aria-invalid=true] { border-color: #ae2424; }
 .module-error { color: #ae2424; font-size: 13px; margin-top: 4px; }
+#patterns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#patterns span { padding: 12px 2px; font-size: 13px; height: 100%; }
+#patterns svg { display: block; width: 44px; height: 28px; margin: 0 auto 9px; }
+#patterns input:checked + span { border-color: var(--accent); color: var(--accent); background: #f1efff; }
+@container (max-width: 480px) {
+  #patterns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 #zone-value { color: var(--muted); font-size: 13px; }
 #zone span { padding-inline: 4px; font-size: 13px; }
 #zone input:checked + span { border-color: var(--accent); background: #f1efff; color: var(--accent); }
 #zone-custom { margin-top: 12px; }
 #zone-number { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
 #zone-number[aria-invalid=true] { border-color: #ae2424; }
-#zone-warning { margin: 8px 0 0; padding: 10px 12px; border-radius: 8px; color: #784000; background: #fff4dc; font-size: 14px; }
+#diamond-tip, #zone-warning { margin: 8px 0 0; padding: 10px 12px; border-radius: 8px; color: #784000; background: #fff4dc; font-size: 14px; }
 @container (max-width: 460px) {
   #zone label { flex-basis: 21%; }
 }

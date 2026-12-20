@@ -12,7 +12,9 @@ export function makeAndroidViewCode(config) {
     "",
     "// In your Activity, after setContentView(...):",
     "// Imports: StyledQrView, QrThemes, QrStyleConfiguration,",
-    "// QrModuleShape and QrErrorCorrectionLevel.",
+    config.modules.functionPatternStyle === null
+      ? "// QrModuleShape and QrErrorCorrectionLevel."
+      : "// QrModuleShape, QrFunctionPatternStyle and QrErrorCorrectionLevel.",
     "",
     ...kotlinStyle(config),
     "",

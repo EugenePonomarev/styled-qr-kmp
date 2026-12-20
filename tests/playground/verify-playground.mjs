@@ -27,6 +27,66 @@ assert.equal(adapter.style(inherited).foregroundHex, null);
 assert.equal(adapter.scanability(inherited).output, null);
 assert.throws(() => adapter.raster(inherited.output), TypeError);
 
+// This URL produces a matrix with an alignment pattern. Small payloads may
+// have no alignment marker, making two of the explicit modes look identical.
+const patternInput = {
+  ...base, content: "https://eugeneponomarev.github.io/styled-qr-kmp/",
+  shape: "circle", moduleScale: 0.55,
+};
+const patternModes = ["match-data-modules", "preserve-finders-and-alignment", "preserve-all"];
+for (const invalid of ["auto", "unknown", "", false, 0]) {
+  assert.throws(() => createConfig({ ...patternInput, functionPatternStyle: invalid }), RangeError);
+}
+for (const [themeId, themeDefault] of [["fintech", "preserve-all"], ["aurora", "match-data-modules"]]) {
+  const rendered = new Map();
+  for (const functionPatternStyle of [null, ...patternModes]) {
+    const config = createConfig({ ...patternInput, themeId, functionPatternStyle });
+    const png = withOutput(config, 512);
+    assert.equal(adapter.style(config).functionPatternStyle, functionPatternStyle);
+    assert.equal(adapter.scanability(png).style.functionPatternStyle, functionPatternStyle);
+    const preview = renderPreview(config, adapter, renderStyledQrSvg);
+    assert.ok(preview.svg, preview.message);
+    rendered.set(functionPatternStyle, preview.svg);
+    for (const output of [config, png]) {
+      const code = generateExample("web", output).code;
+      if (functionPatternStyle === null) assert.doesNotMatch(code, /options\.functionPatternStyle/);
+      else assert.ok(code.includes(`options.functionPatternStyle = "${functionPatternStyle}";`));
+    }
+  }
+  assert.equal(rendered.get(null), rendered.get(themeDefault), themeId);
+  assert.equal(new Set(rendered.values()).size, 3, themeId);
+}
+console.log("Function pattern modes, theme inheritance and Web examples: PASS");
+
+// Auto must leave the theme intact. Every explicit choice must reach the platform example.
+const patternNames = {
+  "match-data-modules": "MatchDataModules",
+  "preserve-finders-and-alignment": "PreserveFindersAndAlignment",
+  "preserve-all": "PreserveAll",
+};
+for (const mode of [null, ...patternModes]) {
+  const config = createConfig({ ...patternInput, moduleScale: 0.63, functionPatternStyle: mode });
+  for (const platform of ["android", "android-view", "compose", "ios", "web"]) {
+    const { code } = generateExample(platform, config);
+    if (mode === null) {
+      assert.doesNotMatch(code, /functionPatternStyle|QrFunctionPatternStyle/);
+      continue;
+    }
+    const name = patternNames[mode];
+    if (platform === "web") {
+      assert.ok(code.includes(`options.functionPatternStyle = "${mode}";`));
+    } else if (platform === "ios") {
+      assert.ok(code.includes(`options.functionPatternStyle = .${name.toLowerCase()}\n`));
+    } else {
+      assert.ok(code.includes(`configuration.functionPatternStyle = QrFunctionPatternStyle.${name}\n`));
+      if (platform !== "android-view") {
+        assert.ok(code.includes("import io.github.eugeneponomarev.styledqr.render.QrFunctionPatternStyle"));
+      }
+    }
+  }
+}
+console.log("Function pattern examples for all platforms: PASS");
+
 // Exercise inherited and explicit settings through the real Web API.
 const overrides = { moduleScale: 0.8, roundedModuleRadiusFraction: 0.35, quietZoneModules: 6 };
 const modulesConfig = createConfig({ ...base, ...overrides, shape: "rounded-square" });
@@ -43,7 +103,7 @@ for (const [key, value] of Object.entries(overrides)) {
   assert.equal(modulesAnalysis.style[key], value);
   assert.ok(generateExample("web", modulesPng).code.includes(`options.${key} = ${value};`));
   const reset = createConfig({ ...base, ...overrides, [key]: null });
-  assert.deepEqual(reset.modules, { shape: null, ...overrides, [key]: null });
+  assert.deepEqual(reset.modules, { shape: null, functionPatternStyle: null, ...overrides, [key]: null });
   assert.equal(adapter.style(reset)[key], null);
   for (const invalid of [NaN, Infinity, -Infinity, "0", false, -1]) {
     assert.throws(() => createConfig({ ...base, [key]: invalid }), RangeError);
@@ -282,6 +342,9 @@ const elements = {
   reset: element(),
   "reset-modules": element(),
   "radius-group": element(),
+  "diamond-tip": element(),
+  patterns: element(),
+  "pattern-help": element(),
   zone: element(),
   "zone-value": element(),
   "zone-number": element(),
@@ -313,7 +376,7 @@ for (const id of ["module-scale", "corner-radius"]) {
   for (const suffix of ["", "-number", "-reset", "-error"]) elements[id + suffix] = element();
 }
 
-for (const id of ["zone", "shape", "ecc", "code-platform", "output"]) {
+for (const id of ["patterns", "zone", "shape", "ecc", "code-platform", "output"]) {
   elements[id].querySelector = selector => {
     assert.equal(selector, "input:checked");
     return elements[id];
@@ -430,6 +493,7 @@ for (const themeId of webThemeIds()) {
   explicit.moduleShape = "rounded-square";
   const rounded = renderStyledQrSvg(initialContent, explicit).svg === expected;
   assert.equal(elements["radius-group"].hidden, !rounded, themeId);
+  assert.equal(elements["diamond-tip"].hidden, !["neon", "cyber"].includes(themeId));
   assert.doesNotMatch(elements["generated-code"].textContent, /options\.(moduleScale|roundedModuleRadiusFraction)/);
 }
 elements.theme.value = "fintech";
@@ -484,6 +548,22 @@ elements.zone.value = "";
 elements.zone.dispatch("change");
 console.log("Quiet zone presets, custom input and inheritance: PASS");
 
+// Change only the function style. The Web example and preview must agree.
+for (const mode of [...patternModes, ""]) {
+  elements.patterns.value = mode;
+  elements.patterns.dispatch("change");
+  const options = new StyledQrOptions();
+  options.themeId = elements.theme.value;
+  options.errorCorrection = elements.ecc.value;
+  if (mode) options.functionPatternStyle = mode;
+  assert.equal(previewSvg(), renderStyledQrSvg(initialContent, options).svg);
+  const example = elements["generated-code"].textContent;
+  if (mode) assert.ok(example.includes(`options.functionPatternStyle = "${mode}";`));
+  else assert.doesNotMatch(example, /options\.functionPatternStyle/);
+  assert.ok(elements["pattern-help"].textContent);
+}
+console.log("Function pattern controls and Auto: PASS");
+
 // Auto follows the current theme without emitting an explicit shape.
 for (const shape of ["square", "rounded-square", "circle", "diamond", ""]) {
   elements.shape.value = shape;
@@ -491,6 +571,7 @@ for (const shape of ["square", "rounded-square", "circle", "diamond", ""]) {
   const options = new StyledQrOptions();
   options.themeId = elements.theme.value;
   options.errorCorrection = elements.ecc.value;
+  assert.equal(elements["diamond-tip"].hidden, shape !== "diamond");
   if (shape) options.moduleShape = shape;
   const expected = renderStyledQrSvg(initialContent, options).svg;
   assert.ok(expected);
@@ -631,6 +712,7 @@ if (process.argv.includes("--emit-kotlin")) {
   elements.content.value = 'Привет, $QR "example" \\path\n😀';
   elements.theme.value = "aurora";
   elements.shape.value = "rounded-square";
+  elements.patterns.value = "preserve-finders-and-alignment";
   elements["module-scale"].value = "77";
   elements["module-scale"].dispatch("input");
   elements["corner-radius"].value = "35";
@@ -686,6 +768,7 @@ if (process.argv.includes("--emit-kotlin")) {
     "    fun generatedExampleProducesSvg() {",
     indentedBody,
     "",
+    "        kotlin.test.assertEquals(QrFunctionPatternStyle.PreserveFindersAndAlignment, style.functionPatternStyle)",
     "        kotlin.test.assertEquals(0.77, style.moduleScale)",
     "        kotlin.test.assertEquals(0.35, style.roundedModuleRadiusFraction)",
     "        kotlin.test.assertEquals(6, style.quietZoneModules)",
@@ -777,6 +860,7 @@ if (process.argv.includes("--emit-kotlin")) {
     "import android.app.Activity",
     "import io.github.eugeneponomarev.styledqr.android.StyledQrView",
     "import io.github.eugeneponomarev.styledqr.core.QrErrorCorrectionLevel",
+    "import io.github.eugeneponomarev.styledqr.render.QrFunctionPatternStyle",
     "import io.github.eugeneponomarev.styledqr.render.QrModuleShape",
     "import io.github.eugeneponomarev.styledqr.render.QrStyleConfiguration",
     "import io.github.eugeneponomarev.styledqr.theme.QrThemes",
@@ -847,6 +931,13 @@ assert.ok(
   "Generated Swift theme configuration is missing",
 );
 
+// Type-check all exported enum cases in the existing Swift CI fixture.
+const extraSwift = ["match-data-modules", "preserve-all"].map(mode => {
+  const config = createConfig({ ...patternInput, functionPatternStyle: mode });
+  const code = generateExample("ios", config).code;
+  return code.slice(code.indexOf("@MainActor")).replace("func makeQrImage()", `func makeQrImage${patternNames[mode]}()`);
+});
+
 const swiftFixtureDirectory = new URL(
   "../../tools/gallery-generator/build/generated/playground-swift/",
   import.meta.url,
@@ -856,7 +947,7 @@ await mkdir(swiftFixtureDirectory, { recursive: true });
 
 await writeFile(
   new URL("GeneratedPlayground.swift", swiftFixtureDirectory),
-  generatedSwift + "\n",
+  [generatedSwift, ...extraSwift].join("\n\n") + "\n",
   "utf8",
 );
 

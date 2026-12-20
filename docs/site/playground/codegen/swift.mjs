@@ -46,6 +46,15 @@ export function makeSwiftCode(config) {
     );
   }
 
+  if (config.modules.functionPatternStyle !== null) {
+    const name = {
+      "match-data-modules": "matchdatamodules",
+      "preserve-finders-and-alignment": "preservefindersandalignment",
+      "preserve-all": "preserveall",
+    }[config.modules.functionPatternStyle];
+    lines.push(`    options.functionPatternStyle = .${name}`);
+  }
+
   const { moduleScale, roundedModuleRadiusFraction, quietZoneModules } = config.modules;
   if (moduleScale !== null) {
     lines.push(`    options.moduleScale = ${moduleScale}`);
