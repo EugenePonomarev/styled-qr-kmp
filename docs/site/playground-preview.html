@@ -463,6 +463,19 @@
     </section>
   </main>
 
+  <script>
+    // A failed static import prevents the entire module from running.
+    const engineStatus = document.getElementById("status");
+    const loadingMessage = engineStatus.textContent;
+    window.addEventListener("load", () => {
+      if (engineStatus.textContent !== loadingMessage) return;
+      engineStatus.classList.add("error");
+      engineStatus.textContent = "Unable to load the QR engine. Reload the page or try again later.";
+      document.getElementById("scanability-result").textContent = "Scanability checks unavailable.";
+      document.getElementById("download").disabled = true;
+      document.getElementById("copy-code").disabled = true;
+    }, { once: true });
+  </script>
   <script type="module">
     import {
       StyledQrOptions,

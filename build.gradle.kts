@@ -125,6 +125,23 @@ tasks.register("buildDocsSite") {
     dependsOn(":gallery-generator:assembleDocsSite")
 }
 
+tasks.register<Exec>("serveDocsSite") {
+    group = "documentation"
+    description = "Serves the built site on loopback (override port with -PdocsPort=8081)."
+    dependsOn("buildDocsSite")
+
+    val javaHome = providers.systemProperty("java.home").get()
+    val launcher = if (File(javaHome, "bin/java.exe").isFile) "bin/java.exe" else "bin/java"
+    val docsPort = providers.gradleProperty("docsPort")
+    commandLine(
+        File(javaHome, launcher).absolutePath,
+        layout.projectDirectory.file("scripts/DocsSiteServer.java").asFile.absolutePath,
+        layout.buildDirectory.dir("docs-site").get().asFile.absolutePath,
+        docsPort.orElse("8080").get(),
+        if (docsPort.isPresent) "fixed" else "automatic",
+    )
+}
+
 tasks.register("checkDocsSite") {
     group = "verification"
     description = "Checks the assembled static documentation site."
