@@ -1,3 +1,4 @@
+import { createModuleControls } from "./module-controls.mjs";
 import { renderPreview } from "./renderer.mjs";
 import { createExporter, browserDownload } from "./exporter.mjs";
 import { createChecks } from "./scanability.mjs";
@@ -40,13 +41,15 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   let describeChecks;
   let currentConfig;
 
+  const readModules = createModuleControls(document, updatePreview);
+
   function readConfig() {
     const size = outputValue();
     return createConfig({
       content: content.value,
       themeId: theme.value,
       errorCorrection: eccValue(),
-      shape: shapeValue() || null,
+      ...readModules(theme.value, shapeValue()),
       colors: customColors.checked
         ? { foreground: foreground.value, background: background.value }
         : null,
@@ -105,6 +108,8 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
     currentSvg = result.svg;
     download.disabled = !currentSvg;
     preview.hidden = !currentSvg;
+    // A rounded preview must never clip the outer modules of a borderless QR.
+    preview.classList.toggle("tight-zone", (config.modules.quietZoneModules ?? 4) < 4);
     if (currentSvg) preview.src = result.src;
     else preview.removeAttribute("src");
     setStatus(result);
@@ -191,6 +196,12 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
 }
 
 export function initStudioControls(document) {
+  const autoShape = document.querySelector('#shape input[value=""]');
+  document.getElementById("reset-modules").addEventListener("click", () => {
+    autoShape.checked = true;
+    autoShape.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
   const override = document.getElementById("custom-colors");
   for (const id of ["foreground", "background"]) {
     const picker = document.getElementById(id);

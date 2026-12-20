@@ -1,0 +1,142 @@
+// The Web facade exposes theme IDs only. These display values are checked
+// against the real renderer. Inherited settings always stay null in config.
+const themes = {
+  aurora: { shape: "circle", scale: 86 },
+  fintech: { shape: "rounded-square", scale: 90 },
+  minimal: { shape: "square", scale: 94 },
+  neon: { shape: "diamond", scale: 84 },
+  wedding: { shape: "circle", scale: 86 },
+  coffee: { shape: "rounded-square", scale: 90 },
+  cyber: { shape: "diamond", scale: 82 },
+};
+
+function percentControl(document, id, refresh) {
+  const slider = document.querySelector("#" + id);
+  const number = document.querySelector("#" + id + "-number");
+  const reset = document.querySelector("#" + id + "-reset");
+  const error = document.querySelector("#" + id + "-error");
+  let override = null;
+  let inherited;
+
+  function show(value) {
+    inherited = value;
+    const percent = override ?? inherited;
+    slider.value = String(percent);
+    slider.setAttribute("aria-valuetext", percent + "%");
+    if (document.activeElement !== number) {
+      number.value = String(percent);
+      number.removeAttribute("aria-invalid");
+      error.hidden = true;
+    }
+    reset.disabled = override === null;
+    reset.textContent = (reset.disabled ? "Theme · " : "Use theme · ") + inherited + "%";
+  }
+
+  slider.addEventListener("input", () => {
+    override = Number(slider.value);
+    refresh();
+  });
+  number.addEventListener("input", () => {
+    if (number.value === "" || !number.validity.valid) {
+      number.setAttribute("aria-invalid", "true");
+      error.hidden = false;
+      return;
+    }
+    number.removeAttribute("aria-invalid");
+    error.hidden = true;
+    override = number.valueAsNumber;
+    refresh();
+  });
+  number.addEventListener("blur", () => show(inherited));
+  number.addEventListener("keydown", event => {
+    if (event.key === "Enter") number.blur();
+  });
+  reset.addEventListener("click", () => {
+    override = null;
+    refresh();
+  });
+  return {
+    show,
+    clear() { override = null; },
+    fraction() { return override === null ? null : override / 100; },
+  };
+}
+
+function quietZoneControl(document, refresh) {
+  const group = document.querySelector("#zone");
+  const custom = document.querySelector("#zone-custom");
+  const number = document.querySelector("#zone-number");
+  const error = document.querySelector("#zone-error");
+  const value = document.querySelector("#zone-value");
+  const warning = document.querySelector("#zone-warning");
+  let lastCustom = 4;
+
+  function restore() {
+    number.value = String(lastCustom);
+    number.removeAttribute("aria-invalid");
+    error.hidden = true;
+  }
+
+  group.addEventListener("change", refresh);
+  number.addEventListener("input", () => {
+    if (number.value === "" || !number.validity.valid) {
+      number.setAttribute("aria-invalid", "true");
+      error.hidden = false;
+      return;
+    }
+    lastCustom = number.valueAsNumber;
+    number.removeAttribute("aria-invalid");
+    error.hidden = true;
+    refresh();
+  });
+  number.addEventListener("blur", restore);
+  number.addEventListener("keydown", event => {
+    if (event.key === "Enter") number.blur();
+  });
+  return {
+    clear() {
+      group.querySelector('input[value=""]').checked = true;
+      lastCustom = 4;
+      restore();
+    },
+    read() {
+      const selected = group.querySelector("input:checked").value;
+      custom.hidden = selected !== "custom";
+      number.disabled = custom.hidden;
+      const modules = selected === "" ? null : selected === "custom" ? lastCustom : Number(selected);
+      const count = modules ?? 4;
+      value.textContent = (modules === null ? "Theme · " : "") + count + (count === 1 ? " module" : " modules");
+      warning.hidden = count >= 4;
+      return modules;
+    },
+  };
+}
+
+export function createModuleControls(document, refresh) {
+  const scale = percentControl(document, "module-scale", refresh);
+  const radius = percentControl(document, "corner-radius", refresh);
+  const zone = quietZoneControl(document, refresh);
+  const radiusGroup = document.querySelector("#radius-group");
+  function clear() {
+    scale.clear();
+    radius.clear();
+    zone.clear();
+  }
+  // The studio reset handlers subsequently dispatch a single preview update.
+  document.querySelector("#reset").addEventListener("click", clear);
+  document.querySelector("#reset-modules").addEventListener("click", clear);
+
+  return function readModules(themeId, shape) {
+    const theme = themes[themeId];
+    const rounded = (shape || theme.shape) === "rounded-square";
+    scale.show(theme.scale);
+    radius.show(22);
+    radiusGroup.hidden = !rounded;
+    return {
+      shape: shape || null,
+      moduleScale: scale.fraction(),
+      quietZoneModules: zone.read(),
+      roundedModuleRadiusFraction: rounded ? radius.fraction() : null,
+    };
+  };
+}

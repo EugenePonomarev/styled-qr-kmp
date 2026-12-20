@@ -42,6 +42,10 @@ export function createChecks(config, adapter, analyze) {
     }
     const measurements = report.measurements;
     lines.push(`QR version: ${measurements.version} (${measurements.matrixModules} × ${measurements.matrixModules} modules)`);
+    lines.push(`Quiet zone: ${measurements.quietZoneModules} modules per side`);
+    if (measurements.quietZoneModules < 4) {
+      lines.push("Builder tip: Leave at least 4 modules of clear space on each side.");
+    }
     lines.push(`Error correction: ${measurements.errorCorrection}`);
     if (measurements.errorCorrection !== config.errorCorrection) {
       lines.push(`Requested minimum: ${config.errorCorrection}. Spare capacity allowed stronger correction.`);
