@@ -1,5 +1,9 @@
-import { createConfig, withOutput, PNG_SIZES } from "./config.mjs";
-import { createOptionsAdapter, styleFields } from "./options.mjs";
+import { renderPreview } from "./renderer.mjs";
+import { createExporter, browserDownload } from "./exporter.mjs";
+import { createChecks } from "./scanability.mjs";
+import { createConfig, withOutput } from "./config.mjs";
+import { generateExample } from "./codegen/index.mjs";
+import { createOptionsAdapter } from "./options.mjs";
 import * as web from "../../../qrcode-web/build/packages/js/styled-qr-kmp-qrcode-web.mjs";
 
 const adapter = createOptionsAdapter(web);
@@ -22,7 +26,7 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   const status = document.querySelector("#status");
   const outputGroup = document.querySelector("#output");
   const outputValue = () => outputGroup.querySelector("input:checked").value;
-  let revision = 0;
+  const exporter = createExporter(adapter, web.renderStyledQrPng, browserDownload(document));
 
   const download = document.querySelector("#download");
   const scanabilityResult = document.querySelector("#scanability-result");
@@ -33,7 +37,7 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   const platformNote = document.querySelector("#platform-note");
 
   let currentSvg = null;
-
+  let describeChecks;
   let currentConfig;
 
   function readConfig() {
@@ -50,365 +54,7 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
     });
   }
 
-  function makeWebCode(config) {
-    const png = config.output.format === "png";
-    const lines = [
-      'import {',
-      '  StyledQrOptions,',
-      ...(png
-        ? ['  StyledQrExportOptions,', '  renderStyledQrPng,']
-        : ['  renderStyledQrSvg,']),
-      '} from "styled-qr-kmp-web";',
-      '',
-      `const content = ${JSON.stringify(config.content)};`,
-      'const options = new StyledQrOptions();',
-      ...Object.entries(styleFields(config)).map(([key, value]) =>
-        `options.${key} = ${JSON.stringify(value)};`),
-    ];
-
-    lines.push(
-      '',
-      ...(png ? [
-        `const output = new StyledQrExportOptions(${config.output.sizePx}, ${JSON.stringify(config.output.sizeMode)});`,
-        'const result = await renderStyledQrPng(content, output, options);',
-      ] : ['const result = renderStyledQrSvg(content, options);']),
-      '',
-      'if (result.error != null) {',
-      '  console.error(result.error.code, result.error.message);',
-      png ? '} else if (result.dataUri != null) {' : '} else if (result.svg != null) {',
-      png ? '  console.log(result.dataUri);' : '  console.log(result.svg);',
-      '} else {',
-      '  console.log("No QR content");',
-      '}',
-    );
-
-    return lines.join("\n");
-  }
-
-  function kotlinString(value) {
-    let result = '"';
-
-    // Work with UTF-16 code units so that supplementary characters
-    // are preserved as a pair of Kotlin Unicode escapes.
-    for (let index = 0; index < value.length; index++) {
-      const character = value[index];
-      const code = value.charCodeAt(index);
-
-      switch (character) {
-        case '"':
-          result += '\\"';
-          break;
-        case "\\":
-          result += "\\\\";
-          break;
-        case "$":
-          result += "\\$";
-          break;
-        case "\n":
-          result += "\\n";
-          break;
-        case "\r":
-          result += "\\r";
-          break;
-        case "\t":
-          result += "\\t";
-          break;
-        case "\b":
-          result += "\\b";
-          break;
-        default:
-          if (code < 0x20 || code > 0x7e) {
-            result += "\\u" + code.toString(16).padStart(4, "0");
-          } else {
-            result += character;
-          }
-      }
-    }
-
-    return result + '"';
-  }
-
-  function makeAndroidCode(config) {
-    const lines = [
-      "import io.github.eugeneponomarev.styledqr.core.QrCodeGenerator",
-      "import io.github.eugeneponomarev.styledqr.core.QrErrorCorrectionLevel",
-      "import io.github.eugeneponomarev.styledqr.render.QrModuleShape",
-      "import io.github.eugeneponomarev.styledqr.render.QrStyleConfiguration",
-      "import io.github.eugeneponomarev.styledqr.render.SvgQrRenderer",
-      "import io.github.eugeneponomarev.styledqr.theme.QrThemes",
-      "",
-      `val content = ${kotlinString(config.content)}`,
-      "",
-      "val configuration = QrStyleConfiguration.fromStyle(",
-      `    QrThemes.${selectedThemeName(config)}.createStyle(),`,
-      ")",
-    ];
-
-    if (config.modules.shape !== null) {
-      lines.push(
-        `configuration.moduleShape = QrModuleShape.${selectedKotlinShape(config)}`,
-      );
-    }
-
-    if (config.colors !== null) {
-      lines.push(
-        `configuration.foregroundHex = ${kotlinString(config.colors.foreground)}`,
-      );
-      lines.push(
-        `configuration.backgroundHex = ${kotlinString(config.colors.background)}`,
-      );
-    }
-
-    lines.push(
-      "",
-      "val styleResult = configuration.build()",
-      "val style = requireNotNull(styleResult.style) {",
-      '    styleResult.error?.message ?: "Invalid QR style"',
-      "}",
-      "",
-      "val svg = if (content.isBlank()) {",
-      "    null",
-      "} else {",
-      "    val qrCode = QrCodeGenerator.encodeText(",
-      "        text = content,",
-      `        errorCorrection = QrErrorCorrectionLevel.${config.errorCorrection},`,
-      "    )",
-      "    SvgQrRenderer.render(qrCode, style)",
-      "}",
-    );
-
-    return lines.join("\n");
-  }
-
-  function selectedThemeName(config) {
-    return {
-      aurora: "Aurora",
-      fintech: "Fintech",
-      minimal: "Minimal",
-      neon: "Neon",
-      wedding: "Wedding",
-      coffee: "Coffee",
-      cyber: "Cyber",
-    }[config.themeId];
-  }
-
-  function selectedKotlinShape(config) {
-    return {
-      square: "Square",
-      "rounded-square": "RoundedSquare",
-      circle: "Circle",
-      diamond: "Diamond",
-    }[config.modules.shape];
-  }
-
-  function kotlinUiConfiguration(config, indent = "") {
-    const lines = [
-      `${indent}val configuration = QrStyleConfiguration.fromStyle(`,
-      `${indent}    QrThemes.${selectedThemeName(config)}.createStyle(),`,
-      `${indent})`,
-    ];
-
-    if (config.modules.shape !== null) {
-      lines.push(
-        `${indent}configuration.moduleShape = ` +
-          `QrModuleShape.${selectedKotlinShape(config)}`,
-      );
-    }
-
-    if (config.colors !== null) {
-      lines.push(
-        `${indent}configuration.foregroundHex = ${kotlinString(config.colors.foreground)}`,
-      );
-      lines.push(
-        `${indent}configuration.backgroundHex = ${kotlinString(config.colors.background)}`,
-      );
-    }
-
-    lines.push(
-      "",
-      `${indent}val styleResult = configuration.build()`,
-      `${indent}val style = requireNotNull(styleResult.style) {`,
-      `${indent}    styleResult.error?.message ?: "Invalid QR style"`,
-      `${indent}}`,
-    );
-
-    return lines;
-  }
-
-  function makeAndroidViewCode(config) {
-    return [
-      "<!-- res/layout/activity_main.xml -->",
-      '<io.github.eugeneponomarev.styledqr.android.StyledQrView',
-      '    xmlns:android="http://schemas.android.com/apk/res/android"',
-      '    android:id="@+id/qrView"',
-      '    android:layout_width="240dp"',
-      '    android:layout_height="240dp" />',
-      "",
-      "// In your Activity, after setContentView(...):",
-      "// Imports: StyledQrView, QrThemes, QrStyleConfiguration,",
-      "// QrModuleShape and QrErrorCorrectionLevel.",
-      "",
-      ...kotlinUiConfiguration(config),
-      "",
-      "val qrView = findViewById<StyledQrView>(R.id.qrView)",
-      "qrView.setQrCode(",
-      `    content = ${kotlinString(config.content)},`,
-      `    errorCorrection = QrErrorCorrectionLevel.${config.errorCorrection},`,
-      "    style = style,",
-      ")",
-    ].join("\n");
-  }
-
-  function makeComposeCode(config) {
-    return [
-      "import androidx.compose.runtime.Composable",
-      "import androidx.compose.foundation.layout.size",
-      "import androidx.compose.ui.Modifier",
-      "import androidx.compose.ui.unit.dp",
-      "import io.github.eugeneponomarev.styledqr.compose.StyledQrCode",
-      "import io.github.eugeneponomarev.styledqr.core.QrErrorCorrectionLevel",
-      "import io.github.eugeneponomarev.styledqr.render.QrModuleShape",
-      "import io.github.eugeneponomarev.styledqr.render.QrStyleConfiguration",
-      "import io.github.eugeneponomarev.styledqr.theme.QrThemes",
-      "",
-      "@Composable",
-      "fun QrExample() {",
-      ...kotlinUiConfiguration(config, "    "),
-      "",
-      "    StyledQrCode(",
-      `        content = ${kotlinString(config.content)},`,
-      "        modifier = Modifier.size(240.dp),",
-      `        errorCorrection = QrErrorCorrectionLevel.${config.errorCorrection},`,
-      "        style = style,",
-      "    )",
-      "}",
-    ].join("\n");
-  }
-
-  // Swift supports Unicode scalar escapes in the form \u{...}.
-  // Return null for isolated UTF-16 surrogates, which Swift strings
-  // cannot represent as Unicode scalars.
-  function swiftString(value) {
-    let result = '"';
-
-    for (const character of value) {
-      const code = character.codePointAt(0);
-
-      if (code >= 0xd800 && code <= 0xdfff) {
-        return null;
-      }
-
-      switch (character) {
-        case '"':
-          result += '\\"';
-          break;
-        case "\\":
-          result += "\\\\";
-          break;
-        case "\n":
-          result += "\\n";
-          break;
-        case "\r":
-          result += "\\r";
-          break;
-        case "\t":
-          result += "\\t";
-          break;
-        default:
-          if (code < 0x20 || code === 0x7f ||
-              code === 0x2028 || code === 0x2029) {
-            result += "\\u{" + code.toString(16) + "}";
-          } else {
-            result += character;
-          }
-      }
-    }
-
-    return result + '"';
-  }
-
-  function makeSwiftCode(config) {
-    // QrThemes.shared.all is defined in this order in the shared library.
-    const themeIndexes = {
-      aurora: 0,
-      fintech: 1,
-      minimal: 2,
-      neon: 3,
-      wedding: 4,
-      coffee: 5,
-      cyber: 6,
-    };
-
-    const swiftShapes = {
-      square: "square",
-      "rounded-square": "roundedsquare",
-      circle: "circle",
-      diamond: "diamond",
-    };
-
-    const swiftContent = swiftString(config.content);
-
-    if (swiftContent == null) {
-      return "// The input contains an invalid Unicode surrogate.\n" +
-        "// Replace it before generating a Swift example.";
-    }
-
-    const lines = [
-      "import UIKit",
-      "import StyledQrKmp",
-      "",
-      "@MainActor",
-      "func makeQrImage() -> QrImageRenderResult {",
-      `    let content = ${swiftContent}`,
-      `    let theme = QrThemes.shared.all[${themeIndexes[config.themeId]}]`,
-      "    let baseStyle = theme.createStyle(logo: nil)",
-      "    let options = QrStyleConfiguration.companion.fromStyle(",
-      "        style: baseStyle",
-      "    )",
-    ];
-
-    if (config.modules.shape !== null) {
-      lines.push(
-        `    options.moduleShape = .${swiftShapes[config.modules.shape]}`,
-      );
-    }
-
-    if (config.colors !== null) {
-      lines.push(
-        `    options.foregroundHex = ${swiftString(config.colors.foreground)}`,
-      );
-      lines.push(
-        `    options.backgroundHex = ${swiftString(config.colors.background)}`,
-      );
-    }
-
-    lines.push(
-      "",
-      "    return StyledQrImageRenderer().renderWithOptions(",
-      "        content: content,",
-      "        options: options,",
-      "        sizePoints: 240.0,",
-      `        errorCorrection: .${config.errorCorrection.toLowerCase()},`,
-      "        scale: 0.0,",
-      "        logo: nil",
-      "    )",
-      "}",
-      "",
-      "// Use result.image on success; inspect result.error on failure.",
-      "// result.isEmpty indicates valid blank content.",
-    );
-
-    return lines.join("\n");
-  }
-
   const codeLanguage = document.querySelector("#code-language");
-  const languageLabels = {
-    android: "Kotlin",
-    "android-view": "XML + Kotlin",
-    compose: "Kotlin · Compose",
-    ios: "Swift",
-    web: "JavaScript",
-  };
   let highlight;
   let copyRevision = 0;
   let copyTimer;
@@ -417,47 +63,14 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
     copyRevision++;
     clearTimeout(copyTimer);
     copyCode.textContent = "Copy";
-    codeLanguage.textContent = languageLabels[codePlatformValue()] ?? "";
-    outputGroup.hidden = codePlatformValue() !== "web";
-    switch (codePlatformValue()) {
-      case "web":
-        generatedCode.textContent = makeWebCode(config);
-        platformNote.textContent =
-          config.output.format === "png" ? "Install styled-qr-kmp-web and run in a browser ES module with Canvas support."
-          : "Install styled-qr-kmp-web to use this example.";
-        break;
-
-      case "android":
-        generatedCode.textContent = makeAndroidCode(config);
-        platformNote.textContent =
-          "Use the qrcode-core dependency for this Kotlin SVG example.";
-        break;
-
-      case "android-view":
-        generatedCode.textContent = makeAndroidViewCode(config);
-        platformNote.textContent =
-          "Add qrcode-android-view. The Kotlin section runs inside an Activity.";
-        break;
-
-      case "compose":
-        generatedCode.textContent = makeComposeCode(config);
-        platformNote.textContent =
-          "Add qrcode-compose to use the Compose adapter.";
-        break;
-
-      case "ios":
-        generatedCode.textContent = makeSwiftCode(config);
-        platformNote.textContent =
-          "Add StyledQrKmp.xcframework to your Xcode target.";
-        break;
-
-      default:
-        generatedCode.textContent = "";
-        platformNote.textContent = "Select a supported platform.";
-    }
-
+    const platform = codePlatformValue();
+    const example = generateExample(platform, config);
+    codeLanguage.textContent = example.language;
+    outputGroup.hidden = platform !== "web";
+    generatedCode.textContent = example.code;
+    platformNote.textContent = example.note;
     copyStatus.textContent = "";
-    highlight?.(generatedCode, codePlatformValue());
+    highlight?.(generatedCode, platform);
   }
 
   const metrics = document.querySelector("#metrics");
@@ -466,75 +79,21 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   const density = document.querySelector("#density");
 
   function updateScanability(config) {
-    metrics.textContent = "";
-    issues.textContent = "";
-    density.textContent = "";
-    try {
-      const options = adapter.scanability(config);
-      const result = analyze(config.content, options);
-      if (result.error != null) {
-        scanabilityResult.textContent =
-          `Analysis unavailable: ${result.error.code}: ${result.error.message}`;
-        issues.textContent = scanabilityResult.textContent;
-        return;
-      }
-      if (result.report == null) {
-        scanabilityResult.textContent = result.isEmpty
-          ? "Enter content to run scanability checks."
-          : "Scanability analysis is unavailable.";
-        return;
-      }
+    const report = describeChecks(config.output, checks.open);
+    metrics.textContent = report.metrics;
+    issues.textContent = report.issues;
+    density.textContent = report.density;
+    scanabilityResult.textContent = report.details;
+  }
 
-      const report = result.report;
-      issues.textContent = [...report.errors, ...report.warnings]
-        .map(issue => issue.message).join(" ");
-      const lines = [report.isRenderable
-        ? "No errors found in the checks performed."
-        : "The checks found errors."];
-      for (const issue of report.errors) {
-        lines.push(`Error: ${issue.code} — ${issue.message}`);
-      }
-      for (const issue of report.warnings) {
-        lines.push(`Warning: ${issue.code} — ${issue.message}`);
-      }
-      const measurements = report.measurements;
-      lines.push(`QR version: ${measurements.version} (${measurements.matrixModules} × ${measurements.matrixModules} modules)`);
-      lines.push(`Error correction: ${measurements.errorCorrection}`);
-      if (measurements.errorCorrection !== config.errorCorrection) {
-        lines.push(`Requested minimum: ${config.errorCorrection}. Spare capacity allowed stronger correction.`);
-      }
-      const contrast = measurements.minContrastRatio;
-      metrics.textContent = [
-        `${measurements.matrixModules} × ${measurements.matrixModules} modules`,
-        contrast == null ? "Contrast unavailable" : `Contrast ${contrast.toFixed(2)}:1`,
-        `Correction ${measurements.errorCorrection}`,
-      ].join(" · ");
-      lines.push(contrast == null
-        ? "Contrast: unavailable"
-        : `Minimum contrast: ${contrast.toFixed(2)}:1`);
-      lines.push(config.output.format === "png"
-        ? `Pixels per module: ${measurements.pixelsPerModule ?? "unavailable"}`
-        : "Pixels per module: unavailable for SVG without an output size");
-      if (checks.open) {
-        const values = PNG_SIZES.map(size => {
-          const pixels = config.output.sizePx === size
-            ? measurements.pixelsPerModule
-            : analyze(config.content, adapter.scanability(withOutput(config, size)))
-              .report?.measurements.pixelsPerModule;
-          return `${size} px → ${pixels ?? "—"}`;
-        });
-        density.textContent = "PNG pixels per module · " + values.join(" · ");
-      }
-      scanabilityResult.textContent = lines.join("\n");
-    } catch {
-      // Diagnostics are independent of rendering and must not block the preview.
-      issues.textContent = "Scanability analysis is unavailable.";
-      scanabilityResult.textContent = issues.textContent;
-    }
+  function setStatus({ failed, message }) {
+    if (failed) status.classList.add("error");
+    else status.classList.remove("error");
+    status.textContent = message;
   }
 
   function updatePreview() {
-    revision++;
+    exporter.invalidate();
     download.removeAttribute("aria-busy");
     const config = readConfig();
     currentConfig = config;
@@ -542,40 +101,16 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
     background.disabled = config.colors === null;
 
     updateCodeExample(config);
-    updateScanability(config);
-    const result = web.renderStyledQrSvg(config.content, adapter.style(config));
-
-    if (result.error != null) {
-      currentSvg = null;
-      download.disabled = true;
-      preview.hidden = true;
-      preview.removeAttribute("src");
-
-      status.classList.add("error");
-      status.textContent =
-        `${result.error.code}: ${result.error.message}`;
-      return;
-    }
-
-    status.classList.remove("error");
-
-    if (result.isEmpty || result.svg == null) {
-      currentSvg = null;
-      download.disabled = true;
-      preview.hidden = true;
-      preview.removeAttribute("src");
-
-      status.textContent = "Enter content to generate a QR code.";
-      return;
-    }
-
+    const result = renderPreview(config, adapter, web.renderStyledQrSvg);
     currentSvg = result.svg;
-    download.disabled = false;
+    download.disabled = !currentSvg;
+    preview.hidden = !currentSvg;
+    if (currentSvg) preview.src = result.src;
+    else preview.removeAttribute("src");
+    setStatus(result);
 
-    preview.src =
-      `data:image/svg+xml;charset=utf-8,${encodeURIComponent(currentSvg)}`;
-    preview.hidden = false;
-    status.textContent = "";
+    describeChecks = createChecks(config, adapter, analyze);
+    updateScanability(config);
   }
 
   function selectOutput(size) {
@@ -591,53 +126,16 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
     const selected = Array.from(outputGroup.querySelectorAll("input")).find(input => input.value === size);
     selected.checked = true;
     const config = selectOutput(size);
-    status.classList.remove("error");
-    status.textContent = "";
-    if (config.output.format === "svg") return downloadSvg();
-
-    const request = revision;
     download.disabled = true;
     download.setAttribute("aria-busy", "true");
-    status.textContent = `Preparing PNG · ${size} px…`;
-    try {
-      const result = await web.renderStyledQrPng(
-        config.content, adapter.raster(config.output), adapter.style(config),
-      );
-      if (request !== revision) return;
-      if (result.error || !result.dataUri) {
-        throw new Error(result.error?.message || "No image returned.");
-      }
-      const link = document.createElement("a");
-      link.href = result.dataUri;
-      link.download = `styled-qr-${config.output.sizePx}.png`;
-      link.click();
-      status.textContent = "PNG ready. Test the downloaded image on your target devices.";
-    } catch (error) {
-      if (request !== revision) return;
-      status.classList.add("error");
-      status.textContent = `PNG export failed: ${error.message}. Try another size or SVG.`;
-    } finally {
-      if (request === revision) {
-        download.disabled = false;
-        download.removeAttribute("aria-busy");
-      }
+    if (config.output.format === "png") {
+      setStatus({ failed: false, message: `Preparing PNG · ${size} px…` });
     }
-  }
-
-  function downloadSvg() {
-    if (currentSvg == null) return;
-
-    const blob = new Blob([currentSvg], {
-      type: "image/svg+xml;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "styled-qr.svg";
-    link.click();
-
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const result = await exporter.download(config, currentSvg);
+    if (!result) return;
+    download.disabled = false;
+    download.removeAttribute("aria-busy");
+    setStatus(result);
   }
 
   async function copyGeneratedCode() {

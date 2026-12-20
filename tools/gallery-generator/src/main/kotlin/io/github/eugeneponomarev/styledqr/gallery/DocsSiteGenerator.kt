@@ -19,6 +19,17 @@ internal val playgroundAssets = listOf(
     "playground/studio.css",
     "playground/config.mjs",
     "playground/options.mjs",
+    "playground/codegen/android-view.mjs",
+    "playground/codegen/compose.mjs",
+    "playground/codegen/escaping.mjs",
+    "playground/codegen/index.mjs",
+    "playground/codegen/javascript.mjs",
+    "playground/codegen/kotlin-style.mjs",
+    "playground/codegen/kotlin.mjs",
+    "playground/codegen/swift.mjs",
+    "playground/renderer.mjs",
+    "playground/exporter.mjs",
+    "playground/scanability.mjs",
     "playground/highlight.mjs",
     "playground/prism.mjs",
 )
@@ -704,7 +715,9 @@ internal fun buildDocsSite(
     playgroundAssets.forEach { asset ->
         val source = playgroundTemplate.resolveSibling(asset)
         require(Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) { "Missing asset: $asset" }
-        Files.copy(source, output.resolve(asset), StandardCopyOption.REPLACE_EXISTING)
+        val target = output.resolve(asset)
+        Files.createDirectories(target.parent)
+        Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING)
     }
     Files.writeString(output.resolve(PLAYGROUND_ENTRY), playgroundModule, StandardCharsets.UTF_8)
     val html = Files.readString(playgroundTemplate)

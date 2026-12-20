@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { generateExample } from "../../build/docs-site/playground/codegen/index.mjs";
 import { tokenizeExample } from "../../build/docs-site/playground/highlight.mjs";
 import { createConfig, withOutput, PNG_SIZES } from "../../build/docs-site/playground/config.mjs";
 import { createOptionsAdapter } from "../../build/docs-site/playground/options.mjs";
+import { renderPreview } from "../../build/docs-site/playground/renderer.mjs";
+import { createChecks } from "../../build/docs-site/playground/scanability.mjs";
+import { createExporter } from "../../build/docs-site/playground/exporter.mjs";
 import { initPlayground } from "../../build/docs-site/playground/main.mjs";
 
 import {
@@ -24,6 +28,20 @@ assert.throws(() => adapter.raster(inherited.output), TypeError);
 
 const colors = { foreground: "#103456", background: "#ffffff" };
 const styled = createConfig({ ...base, colors, shape: "circle" });
+
+// Platform examples must work without a document or a renderer.
+const pngExample = withOutput(styled, 512);
+for (const platform of ["android", "android-view", "compose", "ios"]) {
+  const example = generateExample(platform, styled);
+  assert.ok(example.language && example.note && example.code.includes("#103456"));
+  assert.deepEqual(generateExample(platform, pngExample), example);
+  assert.doesNotMatch(generateExample(platform, inherited).code, /foregroundHex =|moduleShape =/);
+}
+assert.match(generateExample("web", pngExample).code, /StyledQrExportOptions\(512,/);
+assert.ok(generateExample("web", inherited).code.includes(JSON.stringify(base.content)));
+assert.equal(generateExample("unknown", styled).code, "");
+console.log("Standalone platform examples: PASS");
+
 colors.foreground = "#000000";
 assert.equal(adapter.style(styled).foregroundHex, "#103456");
 assert.throws(() => { styled.modules.shape = "square"; }, TypeError);
@@ -44,6 +62,61 @@ for (const invalid of [{ shape: "triangle" }, { themeId: "unknown" }, { errorCor
   assert.throws(() => createConfig({ ...base, ...invalid }));
 }
 console.log("Playground configuration and Web options: PASS");
+
+// Exercise the real renderer and analysis API independently of the UI.
+const previewResult = renderPreview(styled, adapter, renderStyledQrSvg);
+assert.equal(previewResult.svg, renderStyledQrSvg(styled.content, adapter.style(styled)).svg);
+assert.equal(renderPreview(createConfig({ ...base, content: "" }), adapter, renderStyledQrSvg).svg, null);
+assert.equal(renderPreview(styled, adapter, () => { throw new Error("failed"); }).failed, true);
+
+let calls = 0;
+const describe = createChecks(styled, adapter, (...args) => {
+  calls++;
+  return analyzeStyledQrScanability(...args);
+});
+const compact = describe(styled.output, false);
+assert.equal(compact.density, "");
+assert.equal(calls, 1);
+const expanded = describe(styled.output, true);
+assert.equal(expanded.metrics, compact.metrics);
+for (const size of PNG_SIZES) {
+  assert.equal(describe(withOutput(styled, size).output, true).density, expanded.density);
+}
+assert.equal(calls, 1 + PNG_SIZES.length);
+
+const partial = createChecks(styled, adapter, (content, options) => {
+  if (options.output?.sizePx === 512) throw new Error("Unavailable size");
+  return analyzeStyledQrScanability(content, options);
+})(styled.output, true);
+assert.equal(partial.metrics, compact.metrics);
+assert.match(partial.density, /512 px → —/);
+assert.match(partial.density, /1024 px → [0-9]+/);
+
+// Control promise completion order in this unit test. The browser covers Canvas output.
+const pending = [];
+const saved = [];
+const exporter = createExporter(
+  adapter,
+  () => new Promise(resolve => pending.push(resolve)),
+  (_, filename) => saved.push(filename),
+);
+const first = exporter.download(withOutput(styled, 256), previewResult.svg);
+assert.equal(await exporter.download(withOutput(styled, 512), previewResult.svg), null);
+exporter.invalidate();
+const second = exporter.download(withOutput(styled, 1024), previewResult.svg);
+pending[0]({ dataUri: "stale" });
+assert.equal(await first, null);
+assert.deepEqual(saved, []);
+assert.equal(await exporter.download(withOutput(styled, 512), previewResult.svg), null);
+pending[1]({ dataUri: "current" });
+assert.equal((await second).failed, false);
+assert.deepEqual(saved, ["styled-qr-1024.png"]);
+const failedExport = exporter.download(withOutput(styled, 512), previewResult.svg);
+pending[2]({ error: { message: "Canvas unavailable" } });
+assert.equal((await failedExport).failed, true);
+assert.equal((await exporter.download(styled, previewResult.svg)).failed, false);
+assert.equal(saved.at(-1), "styled-qr.svg");
+console.log("Playground renderer, exports and scanability: PASS");
 
 const html = await readFile(
   new URL("../../build/docs-site/playground.html", import.meta.url),
