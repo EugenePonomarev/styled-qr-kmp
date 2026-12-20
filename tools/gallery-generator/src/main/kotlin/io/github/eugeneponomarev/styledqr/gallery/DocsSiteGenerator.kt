@@ -431,6 +431,42 @@ if (result.svg != null) {
             Web quick start
           </a>.
         </p>
+        <h3 id="web-png">Export a PNG in the browser</h3>
+        <p>
+          Use SVG when the graphic needs to scale. For a fixed-size bitmap,
+          run this example in a browser ES module with Canvas 2D support.
+          The image is 512 × 512 pixels. Integer sizing keeps each QR module
+          on whole pixels and leaves any extra space around the code.
+        </p>
+        <pre><code>import {
+  StyledQrOptions,
+  StyledQrExportOptions,
+  renderStyledQrPng,
+} from "styled-qr-kmp-web";
+
+const style = new StyledQrOptions();
+style.themeId = "fintech";
+style.errorCorrection = "H";
+
+const png = await renderStyledQrPng(
+  "${GalleryPayloads.projectUrl}",
+  new StyledQrExportOptions(512, "integer-modules"),
+  style,
+);
+
+if (png.error != null) {
+  throw new Error(png.error.message);
+}
+if (png.dataUri != null) {
+  const image = new Image();
+  image.alt = "QR code for the project website";
+  image.src = png.dataUri;
+  document.body.append(image);
+}</code></pre>
+        <p>
+          Try different PNG sizes in the <a href="playground.html">QR Builder</a>.
+          Check pixels per module and scan the exported file at its intended size.
+        </p>
       </div>
     </section>
 

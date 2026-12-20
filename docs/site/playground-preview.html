@@ -387,7 +387,7 @@
           </div>
         </div>
         <p class="note">
-          The SVG is generated in your browser.
+          The preview and downloads are generated in your browser.
           Test the final image with the scanners and devices you intend to use.
         </p>
       </section>
@@ -402,6 +402,25 @@
         <p id="status" class="status" role="status" aria-live="polite">
           Loading QR engine…
         </p>
+
+        <div class="field">
+          <label for="output">Download format and size</label>
+          <select id="output">
+            <option value="">SVG · Scalable</option>
+            <option value="256">PNG · 256 × 256 px</option>
+            <option value="512">PNG · 512 × 512 px</option>
+            <option value="1024">PNG · 1024 × 1024 px</option>
+            <option value="2048">PNG · 2048 × 2048 px</option>
+          </select>
+        </div>
+        <details>
+          <summary>Which format should I choose?</summary>
+          <p>Choose SVG for a scalable graphic. Use PNG for a fixed-size image.
+            Each QR module uses a whole number of pixels. If the checks flag
+            small modules, try a larger PNG or shorten the content.</p>
+          <p>The preview uses SVG. The checks and Web example follow your
+            download settings. Scan the downloaded file at its final size.</p>
+        </details>
 
         <section class="scanability" aria-labelledby="scanability-heading">
           <h3 id="scanability-heading">Scanability checks</h3>
@@ -447,6 +466,8 @@
   <script type="module">
     import {
       StyledQrOptions,
+      StyledQrExportOptions,
+      renderStyledQrPng,
       StyledQrScanabilityOptions,
       analyzeStyledQrScanability,
       renderStyledQrSvg,
@@ -464,6 +485,13 @@
 
     const preview = document.querySelector("#preview");
     const status = document.querySelector("#status");
+    const output = document.querySelector("#output");
+    let revision = 0;
+
+    function exportOptions() {
+      return new StyledQrExportOptions(Number(output.value), "integer-modules");
+    }
+
     const download = document.querySelector("#download");
     const scanabilityResult = document.querySelector("#scanability-result");
 
@@ -496,7 +524,9 @@
       const lines = [
         'import {',
         '  StyledQrOptions,',
-        '  renderStyledQrSvg,',
+        ...(output.value
+          ? ['  StyledQrExportOptions,', '  renderStyledQrPng,']
+          : ['  renderStyledQrSvg,']),
         '} from "styled-qr-kmp-web";',
         '',
         `const content = ${JSON.stringify(content.value)};`,
@@ -522,12 +552,15 @@
 
       lines.push(
         '',
-        'const result = renderStyledQrSvg(content, options);',
+        ...(output.value ? [
+          `const output = new StyledQrExportOptions(${output.value}, "integer-modules");`,
+          'const result = await renderStyledQrPng(content, output, options);',
+        ] : ['const result = renderStyledQrSvg(content, options);']),
         '',
         'if (result.error != null) {',
         '  console.error(result.error.code, result.error.message);',
-        '} else if (result.svg != null) {',
-        '  console.log(result.svg);',
+        output.value ? '} else if (result.dataUri != null) {' : '} else if (result.svg != null) {',
+        output.value ? '  console.log(result.dataUri);' : '  console.log(result.svg);',
         '} else {',
         '  console.log("No QR content");',
         '}',
@@ -874,7 +907,8 @@ function updateCodeExample() {
     case "web":
       generatedCode.textContent = makeWebCode();
       platformNote.textContent =
-        "Install styled-qr-kmp-web to use this example.";
+        output.value ? "Install styled-qr-kmp-web and run in a browser ES module with Canvas support."
+        : "Install styled-qr-kmp-web to use this example.";
       break;
 
     case "android":
@@ -910,9 +944,9 @@ function updateCodeExample() {
 }
 
     function updateScanability(qrOptions) {
-      // SVG has no fixed pixel size and this builder does not draw a logo.
       const options = new StyledQrScanabilityOptions();
       options.style = qrOptions;
+      if (output.value) options.output = exportOptions();
       options.logoIsRendered = false;
 
       try {
@@ -946,7 +980,9 @@ function updateCodeExample() {
         lines.push(contrast == null
           ? "Contrast: unavailable"
           : `Minimum contrast: ${contrast.toFixed(2)}:1`);
-        lines.push("Pixels per module: unavailable for SVG without an output size");
+        lines.push(output.value
+          ? `Pixels per module: ${measurements.pixelsPerModule ?? "unavailable"}`
+          : "Pixels per module: unavailable for SVG without an output size");
         scanabilityResult.textContent = lines.join("\n");
       } catch {
         // Diagnostics are independent of rendering and must not block the preview.
@@ -955,6 +991,8 @@ function updateCodeExample() {
     }
 
     function updatePreview() {
+      revision++;
+      download.textContent = output.value ? "Download PNG" : "Download SVG";
       foreground.disabled = !customColors.checked;
       background.disabled = !customColors.checked;
 
@@ -999,6 +1037,34 @@ function updateCodeExample() {
         : "QR code generated in your browser.";
     }
 
+    async function downloadImage() {
+      if (!output.value) return downloadSvg();
+      if (currentSvg == null || download.disabled) return;
+
+      const request = revision;
+      download.disabled = true;
+      status.classList.remove("error");
+      status.textContent = "Preparing PNG…";
+      try {
+        const result = await renderStyledQrPng(content.value, exportOptions(), makeOptions());
+        if (request !== revision) return;
+        if (result.error || !result.dataUri) {
+          throw new Error(result.error?.message || "No image returned.");
+        }
+        const link = document.createElement("a");
+        link.href = result.dataUri;
+        link.download = `styled-qr-${output.value}.png`;
+        link.click();
+        status.textContent = "PNG ready. Test the downloaded image on your target devices.";
+      } catch (error) {
+        if (request !== revision) return;
+        status.classList.add("error");
+        status.textContent = `PNG export failed: ${error.message}. Try another size or SVG.`;
+      } finally {
+        if (request === revision) download.disabled = false;
+      }
+    }
+
     function downloadSvg() {
       if (currentSvg == null) return;
 
@@ -1035,7 +1101,8 @@ function updateCodeExample() {
     foreground.addEventListener("input", updatePreview);
     background.addEventListener("input", updatePreview);
 
-    download.addEventListener("click", downloadSvg);
+    output.addEventListener("change", updatePreview);
+    download.addEventListener("click", downloadImage);
     copyCode.addEventListener("click", copyGeneratedCode);
 
     updatePreview();

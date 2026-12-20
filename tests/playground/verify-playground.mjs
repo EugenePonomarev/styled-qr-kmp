@@ -4,6 +4,8 @@ import vm from "node:vm";
 
 import {
   StyledQrOptions,
+  StyledQrExportOptions,
+  renderStyledQrPng,
   StyledQrScanabilityOptions,
   analyzeStyledQrScanability,
   renderStyledQrSvg,
@@ -112,6 +114,7 @@ const elements = {
   preview: element({ hidden: true }),
   status: element(),
   "scanability-result": element(),
+  output: element(),
   download: element({ disabled: true }),
   "generated-code": element(),
   "platform-note": element(),
@@ -122,6 +125,8 @@ const elements = {
 let forceAnalysisFailure = false;
 const context = {
   StyledQrOptions,
+  StyledQrExportOptions,
+  renderStyledQrPng,
   StyledQrScanabilityOptions,
   analyzeStyledQrScanability(...args) {
     if (forceAnalysisFailure) throw new Error("Simulated analysis failure");
@@ -192,6 +197,31 @@ assert.equal(previewSvg(), expectedSvg());
 assert.match(elements["generated-code"].textContent, /renderStyledQrSvg/);
 assert.match(elements["scanability-result"].textContent, /No errors found/);
 assert.match(elements["scanability-result"].textContent, /Minimum contrast:/);
+assert.match(elements["scanability-result"].textContent, /Pixels per module: unavailable/);
+
+// Canvas encoding is tested in a browser. Check selection and real diagnostics here.
+assert.match(html, /<select id="output">/);
+for (const size of [256, 512, 1024, 2048]) {
+  assert.ok(html.includes(`<option value="${size}">`));
+  elements.output.value = String(size);
+  elements.output.dispatch("change");
+  assert.equal(previewSvg(), expectedSvg());
+  assert.equal(elements.download.textContent, "Download PNG");
+  const code = elements["generated-code"].textContent;
+  assert.ok(code.includes(`new StyledQrExportOptions(${size}, "integer-modules")`));
+  assert.ok(code.includes("await renderStyledQrPng(content, output, options)"));
+  const analysis = new StyledQrScanabilityOptions();
+  analysis.style.themeId = elements.theme.value;
+  analysis.style.errorCorrection = elements.ecc.value;
+  analysis.output = new StyledQrExportOptions(size, "integer-modules");
+  const pixels = analyzeStyledQrScanability(initialContent, analysis).report.measurements.pixelsPerModule;
+  assert.ok(pixels > 0);
+  assert.ok(elements["scanability-result"].textContent.split("\n").includes(`Pixels per module: ${pixels}`));
+}
+elements.output.value = "";
+elements.output.dispatch("change");
+assert.equal(elements.download.textContent, "Download SVG");
+assert.match(elements["generated-code"].textContent, /renderStyledQrSvg/);
 assert.match(elements["scanability-result"].textContent, /Pixels per module: unavailable/);
 
 // A diagnostics failure must not break the real preview or download.
