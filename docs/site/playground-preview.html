@@ -280,8 +280,16 @@
           <img id="preview" alt="Generated QR code" hidden>
         </div>
 
+        <fieldset id="preview-surface" class="choices">
+          <legend>Preview surface <small>Not exported</small></legend>
+          <label><input type="radio" name="surface" value="lavender" checked><span>Lavender</span></label>
+          <label><input type="radio" name="surface" value="white"><span>White</span></label>
+          <label><input type="radio" name="surface" value="dark"><span>Dark</span></label>
+          <label><input type="radio" name="surface" value="checkerboard"><span>Checkerboard</span></label>
+        </fieldset>
+
         <p id="metrics" class="note"></p>
-        <p id="issues" role="alert"></p>
+        <p id="issues" role="status"></p>
         <fieldset id="download" aria-label="Download QR code" disabled>
           <button type="button" value="" aria-label="Download SVG">SVG</button>
           <span aria-hidden="true">PNG</span>
@@ -295,7 +303,7 @@
         </p>
 
         <details class="scanability" id="checks">
-          <summary>Scanability checks</summary>
+          <summary>Scanability checks <span id="check-state" data-state="Unavailable">Unavailable</span></summary>
           <p id="scanability-result" class="scanability-result">Waiting for QR content…</p>
           <p id="density"></p>
           <p class="scanability-note">SVG scales freely. For PNG, use a larger size if modules are too small.

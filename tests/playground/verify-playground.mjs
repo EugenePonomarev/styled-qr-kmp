@@ -308,6 +308,7 @@ const describe = createChecks(styled, adapter, (...args) => {
   return analyzeStyledQrScanability(...args);
 });
 const compact = describe(styled.output, false);
+assert.equal(compact.state, "Passed");
 assert.equal(compact.density, "");
 assert.equal(calls, 1);
 const expanded = describe(styled.output, true);
@@ -316,6 +317,29 @@ for (const size of PNG_SIZES) {
   assert.equal(describe(withOutput(styled, size).output, true).density, expanded.density);
 }
 assert.equal(calls, 1 + PNG_SIZES.length);
+
+function inspectStyle(input) {
+  const config = createConfig({ ...base, ...input });
+  return createChecks(config, adapter, analyzeStyledQrScanability)(config.output, true);
+}
+const low = inspectStyle({ colors: { foreground: "#3eab36" } });
+assert.equal(low.state, "Warning");
+assert.match(low.issues, /2\.96:1/);
+assert.match(low.details, /LOW_CONTRAST/);
+assert.doesNotMatch(low.details, /2\.964/);
+const borderline = inspectStyle({ colors: { foreground: "#76767f" } });
+assert.match(borderline.metrics, /< 4\.50:1/);
+assert.match(borderline.issues, /< 4\.50:1/);
+const transparent = inspectStyle({ colors: { foregroundAlpha: 128 } });
+assert.equal(transparent.state, "Warning");
+assert.match(transparent.metrics, /Contrast unavailable/);
+assert.match(transparent.details, /CONTRAST_INDETERMINATE_TRANSPARENCY/);
+assert.equal(inspectStyle({ quietZoneModules: 2 }).state, "Warning");
+const invalidFinder = inspectStyle({ finderOuterColorHex: "#eeeaaa" });
+assert.equal(invalidFinder.state, "Error");
+assert.match(invalidFinder.details, /InvalidStyle/);
+assert.doesNotMatch(invalidFinder.details, /\.\d{3,}:1/);
+console.log("Scanability states and contrast formatting: PASS");
 
 const partial = createChecks(styled, adapter, (content, options) => {
   if (options.output?.sizePx === 512) throw new Error("Unavailable size");
@@ -426,6 +450,11 @@ function element(initial = {}) {
   };
 }
 
+// Surfaces are presentation-only. The global reset restores the checked radio.
+const surfaces = Array.from(html.matchAll(/<input type="radio" name="surface" value="([^"]+)"( checked)?>/g));
+assert.deepEqual(surfaces.map(match => match[1]), ["lavender", "white", "dark", "checkerboard"]);
+assert.deepEqual(surfaces.filter(match => match[2]).map(match => match[1]), ["lavender"]);
+
 const initialContent = html.match(/<textarea id="content">([^<]*)<\/textarea>/)?.[1];
 assert.equal(initialContent, "https://eugeneponomarev.github.io/styled-qr-kmp/");
 
@@ -463,6 +492,7 @@ const elements = {
   preview: element({ hidden: true }),
   status: element(),
   "scanability-result": element(),
+  "check-state": element(),
   issues: element(),
   metrics: element(),
   checks: element(),
@@ -590,6 +620,7 @@ assert.match(elements["scanability-result"].textContent, /Pixels per module: una
 forceAnalysisFailure = true;
 elements.content.dispatch("input");
 assert.match(elements["scanability-result"].textContent, /analysis is unavailable/);
+assert.equal(elements["check-state"].textContent, "Unavailable");
 assert.equal(elements.preview.hidden, false);
 assert.equal(elements.download.disabled, false);
 forceAnalysisFailure = false;
@@ -759,6 +790,7 @@ for (const [percent, alpha] of [[0, 0], [1, 3], [50, 128], [90, 230], [100, 255]
   opacity.value = String(percent);
   opacity.dispatch("input");
   assert.equal(elements.download.disabled, percent === 0);
+  if (percent === 0) assert.equal(elements["check-state"].textContent, "Error");
   const options = new StyledQrOptions();
   options.themeId = elements.theme.value;
   options.errorCorrection = elements.ecc.value;
@@ -835,6 +867,7 @@ elements.theme.dispatch("change");
 elements.foreground.value = "#eeeeee";
 elements.foreground.dispatch("input");
 assert.match(elements["scanability-result"].textContent, /LOW_CONTRAST/);
+assert.equal(elements["check-state"].textContent, "Warning");
 assert.equal(elements.preview.hidden, false);
 assert.equal(elements.download.disabled, false);
 elements.theme.value = "aurora";
@@ -851,6 +884,7 @@ assert.equal(elements.preview.hidden, true);
 assert.equal(elements.preview.src, "");
 assert.equal(elements.download.disabled, true);
 assert.match(elements["scanability-result"].textContent, /Enter content/);
+assert.equal(elements["check-state"].textContent, "Unavailable");
 assert.doesNotMatch(elements["scanability-result"].textContent, /Minimum contrast/);
 
 // Switching platforms must still work when content is empty.
@@ -911,6 +945,7 @@ assert.equal(elements.preview.src, "");
 assert.equal(elements.download.disabled, true);
 assert.ok(elements.status.textContent.includes("PayloadTooLong"));
 assert.match(elements["scanability-result"].textContent, /PayloadTooLong/);
+assert.equal(elements["check-state"].textContent, "Error");
 assert.doesNotMatch(elements["scanability-result"].textContent, /Minimum contrast/);
 
 // A valid value should recover after the error.

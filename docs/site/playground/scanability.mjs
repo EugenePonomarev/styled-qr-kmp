@@ -1,7 +1,37 @@
 import { PNG_SIZES, withOutput } from "./config.mjs";
 
-function unavailable(details, issues = details) {
-  return { details, issues, metrics: "", density: "" };
+function unavailable(details, issues = details, state = "Unavailable") {
+  return { state, details, issues, metrics: "", density: "" };
+}
+
+// Keep the renderer's diagnostics, shortening only numeric contrast ratios.
+export function diagnosticText(message) {
+  return message.replace(/\b(\d+\.\d{3,}):1/g, (_, raw) => {
+    const value = Number(raw);
+    const rounded = value.toFixed(2);
+    return value < 4.5 && rounded === "4.50" ? "< 4.50:1" : rounded + ":1";
+  });
+}
+
+function contrastText({ minContrastRatio, contrastMargin }) {
+  if (minContrastRatio == null) return null;
+  const rounded = minContrastRatio.toFixed(2);
+  // Preserve the side of the engine's threshold even when rounding hides a shortfall.
+  if (contrastMargin < 0 && rounded === (minContrastRatio - contrastMargin).toFixed(2)) {
+    return "< " + rounded + ":1";
+  }
+  return rounded + ":1";
+}
+
+function guidance(issue, contrast, measurements) {
+  if (issue.code === "LOW_CONTRAST" && contrast && measurements.contrastMargin != null) {
+    const minimum = measurements.minContrastRatio - measurements.contrastMargin;
+    return `Low contrast (${contrast}). Aim for at least ${Number(minimum.toFixed(2))}:1. Try a darker foreground or a lighter background.`;
+  }
+  if (issue.code === "CONTRAST_INDETERMINATE_TRANSPARENCY") {
+    return "Contrast depends on the final background. Test the exported code on its intended surface.";
+  }
+  return diagnosticText(issue.message);
 }
 
 // A new preview gets a new cache. Only the five output choices can share it.
@@ -23,24 +53,25 @@ export function createChecks(config, adapter, analyze) {
   return function describe(output, expanded) {
     const result = measure(output.sizePx);
     if (result?.error) {
-      return unavailable(`Analysis unavailable: ${result.error.code}: ${result.error.message}`);
+      const message = diagnosticText(result.error.message);
+      return unavailable(`${result.error.code}: ${message}`, message, "Error");
     }
     if (result?.isEmpty) return unavailable("Enter content to run scanability checks.", "");
     if (!result?.report) return unavailable("Scanability analysis is unavailable.");
 
     const report = result.report;
-    const issues = [...report.errors, ...report.warnings]
-      .map(issue => issue.message).join(" ");
-    const lines = [report.isRenderable
-      ? "No errors found in the checks performed."
-      : "The checks found errors."];
-    for (const issue of report.errors) {
-      lines.push(`Error: ${issue.code} — ${issue.message}`);
-    }
-    for (const issue of report.warnings) {
-      lines.push(`Warning: ${issue.code} — ${issue.message}`);
-    }
     const measurements = report.measurements;
+    const contrast = contrastText(measurements);
+    const errors = report.errors.length > 0 || !report.isRenderable;
+    const smallMargin = measurements.quietZoneModules < 4;
+    const messages = [...report.errors, ...report.warnings]
+      .map(issue => guidance(issue, contrast, measurements));
+    if (smallMargin) messages.push("Leave at least 4 clear modules on each side.");
+    const state = errors ? "Error" : messages.length ? "Warning" : contrast === null ? "Unavailable" : "Passed";
+    const lines = [];
+    if (state === "Passed") lines.push("No errors found in the checks performed.");
+    for (const issue of report.errors) lines.push(`Error: ${issue.code}`);
+    for (const issue of report.warnings) lines.push(`Warning: ${issue.code}`);
     lines.push(`QR version: ${measurements.version} (${measurements.matrixModules} × ${measurements.matrixModules} modules)`);
     lines.push(`Quiet zone: ${measurements.quietZoneModules} modules per side`);
     if (measurements.quietZoneModules < 4) {
@@ -50,15 +81,14 @@ export function createChecks(config, adapter, analyze) {
     if (measurements.errorCorrection !== config.errorCorrection) {
       lines.push(`Requested minimum: ${config.errorCorrection}. Spare capacity allowed stronger correction.`);
     }
-    const contrast = measurements.minContrastRatio;
     const metrics = [
       `${measurements.matrixModules} × ${measurements.matrixModules} modules`,
-      contrast == null ? "Contrast unavailable" : `Contrast ${contrast.toFixed(2)}:1`,
+      contrast == null ? "Contrast unavailable" : `Contrast ${contrast}`,
       `Correction ${measurements.errorCorrection}`,
     ].join(" · ");
     lines.push(contrast == null
       ? "Contrast: unavailable"
-      : `Minimum contrast: ${contrast.toFixed(2)}:1`);
+      : `Minimum contrast: ${contrast}`);
     lines.push(output.format === "png"
       ? `Pixels per module: ${measurements.pixelsPerModule ?? "unavailable"}`
       : "Pixels per module: unavailable for SVG without an output size");
@@ -68,7 +98,8 @@ export function createChecks(config, adapter, analyze) {
     }) : [];
     return {
       metrics,
-      issues,
+      state,
+      issues: messages.join(" "),
       details: lines.join("\n"),
       density: expanded ? "PNG pixels per module · " + values.join(" · ") : "",
     };
