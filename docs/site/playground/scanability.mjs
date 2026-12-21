@@ -34,6 +34,30 @@ function guidance(issue, contrast, measurements) {
   return diagnosticText(issue.message);
 }
 
+function logoBudget({ errors, measurements }) {
+  const used = measurements.logoAffectedCodewordsInMostLoadedBlock;
+  const limit = measurements.logoAllowedCodewordsPerBlock;
+  const remaining = measurements.remainingLogoCodewordHeadroom;
+  const failure = errors.find(issue => issue.code.startsWith("LOGO_"));
+  const advice = {
+    LOGO_AREA_DOES_NOT_FIT: "The logo does not fit. Reduce the size or padding.",
+    LOGO_OVERLAPS_FUNCTION_PATTERN: "The logo covers a function pattern. Reduce the size or padding, or remove the logo.",
+    LOGO_NO_CORRECTION_BUDGET: "No correction budget is available. Try higher error correction or remove the logo.",
+    LOGO_EXCEEDS_RS_BUDGET: "Reduce the size or padding to stay within the correction limit.",
+  }[failure?.code];
+  const measured = used != null && limit > 0 && remaining != null;
+  if (!measured) return { advice: advice ?? "Logo impact unavailable.", error: Boolean(failure) };
+
+  const margin = remaining < 0 ? `${-remaining} over the limit` : `${remaining} remaining`;
+  const tip = advice ?? (remaining === 0
+    ? "Reduce the size or padding to leave room for damage."
+    : "Test the exported code on your target devices.");
+  return {
+    used, limit, error: Boolean(failure) || remaining < 0,
+    advice: `Most affected block · ${margin}. ${tip}`,
+  };
+}
+
 // A new preview gets a new cache. Only the five output choices can share it.
 export function createChecks(config, adapter, analyze) {
   const results = new Map();
@@ -81,6 +105,13 @@ export function createChecks(config, adapter, analyze) {
     if (measurements.errorCorrection !== config.errorCorrection) {
       lines.push(`Requested minimum: ${config.errorCorrection}. Spare capacity allowed stronger correction.`);
     }
+    if (config.logo && measurements.logoAllowedCodewordsPerBlock != null) {
+      lines.push(`Logo codewords in most affected block: ${measurements.logoAffectedCodewordsInMostLoadedBlock} of ${measurements.logoAllowedCodewordsPerBlock}`);
+      const remaining = measurements.remainingLogoCodewordHeadroom;
+      if (remaining != null) lines.push(remaining < 0
+        ? `Logo codewords over budget: ${-remaining}`
+        : `Remaining logo codeword budget: ${remaining}`);
+    }
     const metrics = [
       `${measurements.matrixModules} × ${measurements.matrixModules} modules`,
       contrast == null ? "Contrast unavailable" : `Contrast ${contrast}`,
@@ -98,6 +129,7 @@ export function createChecks(config, adapter, analyze) {
     }) : [];
     return {
       metrics,
+      logoBudget: config.logo ? logoBudget(report) : null,
       state,
       issues: messages.join(" "),
       details: lines.join("\n"),

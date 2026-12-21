@@ -5,6 +5,21 @@ import { makeComposeCode } from "./compose.mjs";
 import { makeSwiftCode } from "./swift.mjs";
 
 export function generateExample(platform, config) {
+  const example = platformExample(platform, config);
+  if (config.logo) {
+    const hints = {
+      web: "Call renderWithLogo with a base64 image data URI.",
+      android: "Pass a base64 image data URI to renderWithLogo.",
+      "android-view": "Call showQr with your Bitmap after setContentView.",
+      compose: "Pass your logo as an Android Bitmap.",
+      ios: "Pass your logo as a UIImage.",
+    };
+    if (hints[platform]) example.note += " " + hints[platform];
+  }
+  return example;
+}
+
+function platformExample(platform, config) {
   switch (platform) {
     case "web":
       return {

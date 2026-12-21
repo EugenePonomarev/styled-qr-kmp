@@ -1,3 +1,4 @@
+import { createLogoControls } from "./logo-controls.mjs";
 import { createGradientControls } from "./gradient-controls.mjs";
 import { createColorControls } from "./color-controls.mjs";
 import { createFinderControls } from "./finder-controls.mjs";
@@ -45,6 +46,7 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   const codePlatformGroup = document.querySelector("#code-platform");
   const codePlatformValue = () => codePlatformGroup.querySelector("input:checked").value;
 
+  const readLogo = createLogoControls(document, updatePreview);
   const readGradient = createGradientControls(document, updatePreview);
   const readColors = createColorControls(document, updatePreview);
 
@@ -80,6 +82,7 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
       ...layers,
       ...modules.read(theme.value, shapeValue(), layers),
       gradient: readGradient(),
+      logo: readLogo(),
       colors: readColors(theme.value),
       sizePx: size === "" ? null : Number(size),
     });
@@ -113,6 +116,18 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
 
   function updateScanability(config) {
     const report = describeChecks(config.output, checks.open);
+    const budget = report.logoBudget;
+    const panel = document.querySelector("#logo-budget");
+    const meter = document.querySelector("#logo-meter");
+    panel.hidden = !config.logo;
+    panel.setAttribute("data-error", String(Boolean(budget?.error)));
+    meter.hidden = budget?.limit == null;
+    if (!meter.hidden) {
+      meter.max = budget.limit;
+      meter.value = Math.min(budget.used, budget.limit);
+    }
+    document.querySelector("#logo-usage").textContent = meter.hidden ? "" : `${budget.used} / ${budget.limit} codewords`;
+    document.querySelector("#logo-advice").textContent = budget?.advice ?? (config.logo ? "Logo impact unavailable." : "");
     metrics.textContent = report.metrics;
     // Render failures already have a message in the preview status.
     const state = previewFailed || config.colors?.foregroundAlpha === 0 ? "Error" : report.state;

@@ -33,11 +33,28 @@ export function finderImports({ finders }) {
 }
 
 export function kotlinStyle(config, indent = "") {
+  const theme = `QrThemes.${selectedThemeName(config)}`;
   const lines = [
     `${indent}val configuration = QrStyleConfiguration.fromStyle(`,
-    `${indent}    QrThemes.${selectedThemeName(config)}.createStyle(),`,
+    config.logo
+      ? `${indent}    ${theme}.createStyle(logo = ${theme}.createLogoOptions()),`
+      : `${indent}    ${theme}.createStyle(),`,
     `${indent})`,
   ];
+
+  if (config.logo) {
+    const { sizeFraction, paddingFraction, backgroundShape, backgroundHex, backgroundAlpha, cornerRadiusFraction } = config.logo;
+    lines.push(
+      `${indent}requireNotNull(configuration.logo).apply {`,
+      `${indent}    sizeFraction = ${doubleLiteral(sizeFraction)}`,
+      `${indent}    paddingFraction = ${doubleLiteral(paddingFraction)}`,
+      `${indent}    backgroundShape = io.github.eugeneponomarev.styledqr.render.QrLogoBackgroundShape.${kotlinShape(backgroundShape)}`,
+    );
+    if (backgroundHex != null) lines.push(`${indent}    backgroundHex = ${kotlinString(backgroundHex)}`);
+    if (backgroundAlpha != null) lines.push(`${indent}    backgroundAlpha = ${backgroundAlpha}`);
+    if (cornerRadiusFraction != null) lines.push(`${indent}    cornerRadiusFraction = ${doubleLiteral(cornerRadiusFraction)}`);
+    lines.push(`${indent}}`);
+  }
 
   if (config.modules.shape !== null) {
     lines.push(
