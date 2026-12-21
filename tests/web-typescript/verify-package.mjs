@@ -13,6 +13,32 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { createConfig, PNG_SIZES } from "../../docs/site/playground/config.mjs";
+import { generateExample } from "../../docs/site/playground/codegen/index.mjs";
+
+function writePlaygroundExamples(directory) {
+  for (const sizePx of [null, ...PNG_SIZES]) {
+    for (const withLogo of [false, true]) {
+      const config = createConfig({
+        content: 'Dalma QR "Привет" 🌍\n$5',
+        themeId: "fintech",
+        errorCorrection: "H",
+        sizePx,
+        gradient: withLogo ? {
+          startColor: "#15329d", endColor: "#a01476", startX: 0, startY: 0, endX: 1, endY: 1,
+        } : null,
+        logo: withLogo ? {
+          dataUri: "data:image/png;base64," + readFileSync(join(root, "docs/site/playground/logo.png")).toString("base64"),
+          sizeFraction: 0.16, paddingFraction: 0.02, backgroundShape: "rounded-square",
+          backgroundHex: "#ffffff", backgroundAlpha: 255, cornerRadiusFraction: 0.18,
+        } : null,
+      });
+      const name = `playground-${sizePx ?? "svg"}${withLogo ? "-logo" : ""}.mts`;
+      writeFileSync(join(directory, name), generateExample("typescript", config).code, "utf8");
+    }
+  }
+}
+
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const source = fileURLToPath(new URL("./", import.meta.url));
 const assembled = join(root, "qrcode-web/build/packages/js");
@@ -118,6 +144,8 @@ try {
     workspace,
   );
 
+  writePlaygroundExamples(workspace);
+
   const installed = join(
     workspace,
     "node_modules/styled-qr-kmp-web",
@@ -167,6 +195,7 @@ try {
     workspace,
   );
 
+  console.log("Generated Playground TypeScript examples: PASS");
   runNode([join(workspace, "dist/consumer.mjs")], workspace);
 
   rmSync(workspace, { recursive: true, force: true });

@@ -100,7 +100,7 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
     const platform = codePlatformValue();
     const example = generateExample(platform, config);
     codeLanguage.textContent = example.language;
-    outputGroup.hidden = platform !== "web";
+    outputGroup.hidden = platform !== "web" && platform !== "typescript";
     generatedCode.textContent = example.code;
     platformNote.textContent = example.note;
     copyStatus.textContent = "";
@@ -114,7 +114,6 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   const checks = document.querySelector("#checks");
   const density = document.querySelector("#density");
   const measurements = document.querySelector("#measurements");
-  checks.open = document.defaultView?.matchMedia("(min-width: 761px)").matches ?? false;
 
   function updateScanability(config) {
     const report = describeChecks(config.output, checks.open);

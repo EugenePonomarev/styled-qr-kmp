@@ -9,10 +9,12 @@ export function generateExample(platform, config) {
   if (config.logo) {
     const hints = {
       web: "Call renderWithLogo with a base64 image data URI.",
+      typescript: "Call renderWithLogo with a base64 image data URI.",
       android: "Pass a base64 image data URI to renderWithLogo.",
       "android-view": "Call showQr with your Bitmap after setContentView.",
       compose: "Pass your logo as an Android Bitmap.",
       ios: "Pass your logo as a UIImage.",
+      swiftui: "Pass your logo as a UIImage.",
     };
     if (hints[platform]) example.note += " " + hints[platform];
   }
@@ -21,6 +23,12 @@ export function generateExample(platform, config) {
 
 function platformExample(platform, config) {
   switch (platform) {
+    case "typescript":
+      return {
+        language: "TypeScript",
+        code: makeWebCode(config, { typed: true }),
+        note: "Install styled-qr-kmp-web. Compile as an ES module with DOM types and run in a browser.",
+      };
     case "web":
       return {
         language: "JavaScript",
@@ -32,7 +40,8 @@ function platformExample(platform, config) {
       return {
         language: "Kotlin",
         code: makeAndroidCode(config),
-        note: "Use the qrcode-core dependency for this Kotlin SVG example.",
+        note: config.logo ? "Add qrcode-core for SVG rendering."
+          : "Add qrcode-core and call renderQr() to get the SVG. Blank input returns null.",
       };
     case "android-view":
       return {
@@ -46,9 +55,15 @@ function platformExample(platform, config) {
         code: makeComposeCode(config),
         note: "Add qrcode-compose to use the Compose adapter.",
       };
+    case "swiftui":
+      return {
+        language: "Swift · SwiftUI",
+        code: makeSwiftCode(config, { swiftUI: true }),
+        note: "Add StyledQrKmp.xcframework to your iOS target. Render once per configuration and pass the result to QrCodeView.",
+      };
     case "ios":
       return {
-        language: "Swift",
+        language: "Swift · UIKit",
         code: makeSwiftCode(config),
         note: "Add StyledQrKmp.xcframework to your Xcode target.",
       };

@@ -1,3 +1,12 @@
+// Keep invisible formatting controls visible in copied source.
+const sourceControl = /[\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/u;
+
+export function webString(value) {
+  // A literal closing script tag would terminate an inline module.
+  return JSON.stringify(value).replaceAll("<", "\\u003c").replace(new RegExp(sourceControl, "gu"),
+    character => "\\u" + character.charCodeAt(0).toString(16).padStart(4, "0"));
+}
+
 export function kotlinString(value) {
   let result = '"';
 
@@ -72,7 +81,7 @@ export function swiftString(value) {
         break;
       default:
         if (code < 0x20 || code === 0x7f ||
-            code === 0x2028 || code === 0x2029) {
+            sourceControl.test(character)) {
           result += "\\u{" + code.toString(16) + "}";
         } else {
           result += character;

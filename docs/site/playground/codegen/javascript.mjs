@@ -1,6 +1,7 @@
+import { webString } from "./escaping.mjs";
 import { styleFields } from "../options.mjs";
 
-export function makeWebCode(config) {
+export function makeWebCode(config, { typed = false } = {}) {
   const png = config.output.format === "png";
   const gradient = [];
   if (config.gradient) {
@@ -31,8 +32,8 @@ export function makeWebCode(config) {
       : ['  renderStyledQrSvg,']),
     '} from "styled-qr-kmp-web";',
     '',
-    `const content = ${JSON.stringify(config.content)};`,
-    'const options = new StyledQrOptions();',
+    `const content${typed ? ": string" : ""} = ${webString(config.content)};`,
+    `const options${typed ? ": StyledQrOptions" : ""} = new StyledQrOptions();`,
     ...Object.entries(styleFields(config)).map(([key, value]) =>
       `options.${key} = ${JSON.stringify(value)};`),
     ...gradient,
@@ -58,7 +59,7 @@ export function makeWebCode(config) {
   if (config.logo) {
     const body = lines.splice(lines.indexOf("") + 1);
     lines.push(
-      "export async function renderWithLogo(logoDataUri) {",
+      `export async function renderWithLogo(logoDataUri${typed ? ": string" : ""}) {`,
       ...body.map(line => line ? "  " + line : ""),
       "  return result;",
       "}",
