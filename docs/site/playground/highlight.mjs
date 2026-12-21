@@ -4,7 +4,9 @@ const languages = {
   android: "kotlin",
   compose: "kotlin",
   ios: "swift",
+  swiftui: "swift",
   web: "javascript",
+  typescript: "typescript",
 };
 
 export function tokenizeExample(source, platform) {

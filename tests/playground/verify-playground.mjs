@@ -21,6 +21,10 @@ import {
 } from "../../build/docs-site/web/styled-qr-kmp-qrcode-web.mjs";
 
 const adapter = createOptionsAdapter({ StyledQrLogoOptions, StyledQrOptions, StyledQrGradientOptions, StyledQrExportOptions, StyledQrScanabilityOptions });
+const kotlinPlatforms = ["android", "android-view", "compose"];
+const swiftPlatforms = ["ios", "swiftui"];
+const webPlatforms = ["web", "typescript"];
+const platforms = [...kotlinPlatforms, ...swiftPlatforms, ...webPlatforms];
 const base = { content: "  Привет 🌍\n", themeId: "fintech", errorCorrection: "H" };
 const inherited = createConfig(base);
 assert.equal(inherited.content, base.content);
@@ -41,7 +45,7 @@ assert.equal(adapter.scanability(painted).style.foregroundGradient.startY, 0.5);
 for (const startX of [-1, 1.1, NaN, null, "0"]) {
   assert.throws(() => createConfig({ ...base, gradient: { ...gradient, startX } }), RangeError);
 }
-for (const platform of ["web", "android", "android-view", "compose", "ios"]) {
+for (const platform of platforms) {
   const code = generateExample(platform, painted).code;
   assert.match(code, /foregroundGradient/);
   assert.match(code, /startY = 0.5/);
@@ -64,7 +68,7 @@ for (const invalid of [{ sizeFraction: 0.26 }, { paddingFraction: -1 }, { backgr
 }
 const tintedLogo = { ...logo, backgroundHex: "#efdeff", backgroundAlpha: 128, cornerRadiusFraction: 0.35 };
 const tinted = createConfig({ ...base, content: stamped.content, gradient, logo: tintedLogo });
-for (const platform of ["android", "android-view", "compose", "ios", "web"]) {
+for (const platform of platforms) {
   const { code, note } = generateExample(platform, tinted);
   assert.ok(!code.includes(dataUri) && !note.includes(dataUri));
   for (const field of ["sizeFraction = 0.16", "paddingFraction = 0.02", "backgroundAlpha = 128",
@@ -121,7 +125,7 @@ const finderOverrides = {
   finderOuterShape: "rounded-square", finderCenterShape: "circle",
   finderOuterColorHex: "#112457", finderCenterColorHex: "#603cdf",
 };
-for (const platform of ["android", "android-view", "compose", "ios"]) {
+for (const platform of [...kotlinPlatforms, ...swiftPlatforms]) {
   const example = overrides => generateExample(platform, createConfig({ ...base, ...overrides })).code;
   assert.doesNotMatch(example({}), /finder(Outer|Center)|QrFinderPatternLayerShape/);
   const colorOnly = example({ finderCenterColorHex: "#603cdf" });
@@ -131,15 +135,15 @@ for (const platform of ["android", "android-view", "compose", "ios"]) {
     square: "Square", "rounded-square": "RoundedSquare", circle: "Circle", diamond: "Diamond",
   })) {
     const code = example({ finderOuterShape: shape, finderCenterColorHex: "#112457" });
-    const value = platform === "ios" ? "." + name.toLowerCase() : "QrFinderPatternLayerShape." + name;
+    const value = swiftPlatforms.includes(platform) ? "." + name.toLowerCase() : "QrFinderPatternLayerShape." + name;
     assert.ok(code.includes("finderOuterShape = " + value), platform);
     assert.ok(code.includes('finderCenterColorHex = "#112457"'));
     assert.doesNotMatch(code, /finderOuterColorHex|finderCenterShape/);
-    if (platform !== "ios") assert.ok(code.includes("render.QrFinderPatternLayerShape"));
+    if (!swiftPlatforms.includes(platform)) assert.ok(code.includes("render.QrFinderPatternLayerShape"));
   }
   const both = example(finderOverrides);
   assert.ok(both.includes('finderOuterColorHex = "#112457"'));
-  assert.ok(both.includes("finderCenterShape = " + (platform === "ios" ? ".circle" : "QrFinderPatternLayerShape.Circle")));
+  assert.ok(both.includes("finderCenterShape = " + (swiftPlatforms.includes(platform) ? ".circle" : "QrFinderPatternLayerShape.Circle")));
 }
 console.log("Native finder examples and independent inheritance: PASS");
 
@@ -223,16 +227,16 @@ const patternNames = {
 };
 for (const mode of [null, ...patternModes]) {
   const config = createConfig({ ...patternInput, moduleScale: 0.63, functionPatternStyle: mode });
-  for (const platform of ["android", "android-view", "compose", "ios", "web"]) {
+  for (const platform of platforms) {
     const { code } = generateExample(platform, config);
     if (mode === null) {
       assert.doesNotMatch(code, /functionPatternStyle|QrFunctionPatternStyle/);
       continue;
     }
     const name = patternNames[mode];
-    if (platform === "web") {
+    if (webPlatforms.includes(platform)) {
       assert.ok(code.includes(`options.functionPatternStyle = "${mode}";`));
-    } else if (platform === "ios") {
+    } else if (swiftPlatforms.includes(platform)) {
       assert.ok(code.includes(`options.functionPatternStyle = .${name.toLowerCase()}\n`));
     } else {
       assert.ok(code.includes(`configuration.functionPatternStyle = QrFunctionPatternStyle.${name}\n`));
@@ -295,7 +299,7 @@ for (const key of ["foreground", "background"]) {
   const single = createConfig({ ...base, colors: { [key]: "#445566" } });
   assert.equal(adapter.style(single)[key + "Hex"], "#445566");
   assert.equal(adapter.style(single)[other + "Hex"], null);
-  for (const platform of ["android", "android-view", "compose", "ios", "web"]) {
+  for (const platform of platforms) {
     const code = generateExample(platform, single).code;
     assert.ok(code.includes(key + 'Hex = "#445566"'), platform);
     assert.ok(!code.includes(other + "Hex"), platform);
@@ -309,7 +313,7 @@ for (const foregroundAlpha of [0, 1, 128, 255]) {
   const config = createConfig({ ...base, colors: { foregroundAlpha } });
   assert.equal(adapter.style(config).foregroundAlpha, foregroundAlpha);
   assert.equal(adapter.scanability(withOutput(config, 512)).style.foregroundAlpha, foregroundAlpha);
-  for (const platform of ["android", "android-view", "compose", "ios", "web"]) {
+  for (const platform of platforms) {
     const code = generateExample(platform, config).code;
     assert.ok(code.includes("foregroundAlpha = " + foregroundAlpha), platform);
     assert.doesNotMatch(code, /foregroundHex|backgroundHex/);
@@ -328,8 +332,8 @@ const wedding = createConfig({
 const boundary = createConfig({
   ...base, shape: "rounded-square", moduleScale: 1, roundedModuleRadiusFraction: 0, quietZoneModules: 0,
 });
-for (const platform of ["android", "android-view", "compose", "ios", "web"]) {
-  const kotlin = !["ios", "web"].includes(platform);
+for (const platform of platforms) {
+  const kotlin = kotlinPlatforms.includes(platform);
   const prefix = kotlin ? "configuration." : "options.";
   const assignments = config => generateExample(platform, config).code.split("\n")
     .map(line => line.trim().replace(/;$/, ""))
@@ -350,11 +354,11 @@ for (const platform of ["android", "android-view", "compose", "ios", "web"]) {
     prefix + "quietZoneModules = 6",
   ], platform);
 }
-console.log("Module overrides in five platform examples: PASS");
+console.log("Module overrides in seven platform examples: PASS");
 
 // Platform examples must work without a document or a renderer.
 const pngExample = withOutput(styled, 512);
-for (const platform of ["android", "android-view", "compose", "ios"]) {
+for (const platform of [...kotlinPlatforms, ...swiftPlatforms]) {
   const example = generateExample(platform, styled);
   assert.ok(example.language && example.note && example.code.includes("#103456"));
   assert.deepEqual(generateExample(platform, pngExample), example);
@@ -648,6 +652,7 @@ for (const key of "file drop size padding shapes demo choose remove reset thumb 
   elements["logo-" + key] = element();
 }
 const testDocument = {
+  defaultView: { matchMedia: () => ({ matches: true }) },
   createElement: () => element(),
   querySelector(selector) {
     assert.ok(selector.startsWith("#"), `Unexpected selector: ${selector}`);
@@ -703,6 +708,8 @@ assert.match(elements["scanability-result"].textContent, /Pixels per module: una
 assert.match(html, /<fieldset id="download"/);
 assert.ok(html.includes('aria-label="Download SVG"'));
 assert.match(elements.metrics.textContent, /modules .*Contrast/);
+assert.doesNotMatch(html, /<details[^>]*id="checks"[^>]*\bopen\b/);
+assert.ok(!elements.checks.open);
 elements.checks.open = true;
 elements.checks.dispatch("toggle");
 for (const size of [256, 512, 1024, 2048]) {
@@ -728,6 +735,7 @@ elements.output.dispatch("change");
 const groups = elements.measurements.children;
 assert.deepEqual(groups.map(group => group.children[0].textContent), ["QR structure", "Contrast", "PNG export"]);
 assert.equal(groups[2].children[1].children.length, 4);
+assert.ok(elements.checks.open);
 elements.checks.open = false;
 assert.match(elements["generated-code"].textContent, /renderStyledQrSvg/);
 assert.match(elements["scanability-result"].textContent, /Pixels per module: unavailable/);
@@ -1026,8 +1034,10 @@ const platformCases = [
   ["android", "QrThemes.Aurora"],
   ["android-view", "StyledQrView"],
   ["compose", "StyledQrCode"],
-  ["ios", "StyledQrImageRenderer"],
+  ["ios", "UIImageView"],
+  ["swiftui", "Image(uiImage: image)"],
   ["web", "renderStyledQrSvg"],
+  ["typescript", "const options: StyledQrOptions"],
 ];
 
 function tokenText(token) {
@@ -1039,7 +1049,7 @@ function tokenText(token) {
 for (const [platform, expected] of platformCases) {
   elements["code-platform"].value = platform;
   elements["code-platform"].dispatch("change");
-  assert.equal(elements.output.hidden, platform !== "web");
+  assert.equal(elements.output.hidden, !["web", "typescript"].includes(platform));
   const source = elements["generated-code"].textContent;
   const tokens = tokenizeExample(source, platform);
   assert.equal(tokenText(tokens), source);
@@ -1052,6 +1062,41 @@ for (const [platform, expected] of platformCases) {
     elements["generated-code"].textContent.includes(expected),
     `Missing ${expected} in ${platform} example`,
   );
+}
+
+// Both languages must use the same settings without embedding local files.
+for (const input of [inherited, painted, tinted]) {
+  for (const size of [null, ...PNG_SIZES]) {
+    const sample = withOutput(input, size);
+    const js = generateExample("web", sample).code;
+    const ts = generateExample("typescript", sample).code;
+    assert.equal(ts, js
+      .replace("const content =", "const content: string =")
+      .replace("const options =", "const options: StyledQrOptions =")
+      .replace("renderWithLogo(logoDataUri)", "renderWithLogo(logoDataUri: string)"));
+    assert.ok(!ts.includes(dataUri));
+  }
+}
+console.log("JavaScript and TypeScript output parity: PASS");
+
+// Copied source must preserve the payload without changing the surrounding code.
+const tricky = ' " \\ $QR \\(value) \n\r\t\0😀</script>\u2028\u2029\u202e ';
+const escaped = createConfig({ ...base, content: tricky });
+for (const platform of platforms) {
+  const { code } = generateExample(platform, escaped);
+  assert.doesNotMatch(code, /[\u2028\u2029\u202e\0]/u);
+  assert.equal(tokenText(tokenizeExample(code, platform)), code);
+  if (webPlatforms.includes(platform)) {
+    assert.doesNotMatch(code, /<\/script>/i);
+    const literal = code.match(/^const content(?:: string)? = (.+);$/m)[1];
+    assert.equal(JSON.parse(literal), tricky);
+  } else if (swiftPlatforms.includes(platform)) {
+    assert.ok(code.includes("\\u{202e}") && code.includes("\\\\(value)"));
+    assert.match(generateExample(platform, createConfig({ ...base, content: "\ud800" })).code,
+      /invalid Unicode surrogate/);
+  } else {
+    assert.ok(code.includes("\\u202e") && code.includes("\\$QR"));
+  }
 }
 
 // Check representative special characters in generated Kotlin.
@@ -1137,27 +1182,12 @@ if (process.argv.includes("--emit-kotlin")) {
 
   await mkdir(fixtureDirectory, { recursive: true });
 
-  const separator = generatedKotlin.indexOf("\n\n");
-
-  assert.ok(separator > 0, "Generated Kotlin imports were not found");
-
-  const imports = generatedKotlin.slice(0, separator);
-  const body = generatedKotlin.slice(separator + 2);
-
-  assert.ok(
-    imports.startsWith("import "),
-    "Generated Kotlin must start with imports",
-  );
-
-  const indentedBody = body
-    .split("\n")
-    .map((line) => line === "" ? "" : `        ${line}`)
-    .join("\n");
+  assert.match(generatedKotlin, /^fun renderQr\(\): String\? \{/m);
 
   const fixture = [
     "package playground.generated",
     "",
-    imports,
+    generatedKotlin,
     "",
     generateExample("android", tinted).code.split("\n\n").slice(1).join("\n\n"),
     "",
@@ -1171,7 +1201,8 @@ if (process.argv.includes("--emit-kotlin")) {
     "",
     "    @kotlin.test.Test",
     "    fun generatedExampleProducesSvg() {",
-    indentedBody,
+    "        val style = makeQrStyle()",
+    "        val svg = renderQr()",
     "",
     "        kotlin.test.assertEquals(QrFunctionPatternStyle.PreserveFindersAndAlignment, style.functionPatternStyle)",
     "        kotlin.test.assertEquals(230, style.foreground.alpha)",
@@ -1344,12 +1375,23 @@ assert.ok(
   "Generated Swift theme configuration is missing",
 );
 
+for (const sample of [inherited, painted, tinted]) {
+  const ui = generateExample("ios", sample).code;
+  const swiftUI = generateExample("swiftui", sample).code;
+  assert.equal(swiftUI.split("struct QrCodeView")[0], "import SwiftUI\n" + ui.split("func showQr")[0]);
+  assert.ok(!swiftUI.includes(dataUri));
+  assert.ok(!ui.includes("import SwiftUI"));
+}
+
 // Type-check all exported enum cases in the existing Swift CI fixture.
-const gradientSwift = generateExample("ios", painted).code;
+const swiftUIView = generateExample("swiftui", tinted).code;
+function swiftRenderer(config) {
+  const code = generateExample("ios", config).code;
+  return code.slice(code.indexOf("@MainActor"), code.lastIndexOf("@MainActor")).trimEnd();
+}
 const extraSwift = ["match-data-modules", "preserve-all"].map(mode => {
   const config = createConfig({ ...patternInput, functionPatternStyle: mode });
-  const code = generateExample("ios", config).code;
-  return code.slice(code.indexOf("@MainActor")).replace("func makeQrImage()", `func makeQrImage${patternNames[mode]}()`);
+  return swiftRenderer(config).replace("func makeQrImage()", `func makeQrImage${patternNames[mode]}()`);
 });
 
 const swiftFixtureDirectory = new URL(
@@ -1361,9 +1403,12 @@ await mkdir(swiftFixtureDirectory, { recursive: true });
 
 await writeFile(
   new URL("GeneratedPlayground.swift", swiftFixtureDirectory),
-  [generatedSwift, ...extraSwift,
-    generateExample("ios", tinted).code.split("\n\n").slice(1).join("\n\n"),
-    gradientSwift.slice(gradientSwift.indexOf("@MainActor")).replace("func makeQrImage()", "func makeGradientQrImage()")].join("\n\n") + "\n",
+  ["import SwiftUI", generatedSwift,
+    swiftUIView.slice(swiftUIView.lastIndexOf("@MainActor")),
+    ...extraSwift,
+    swiftRenderer(tinted),
+    swiftRenderer(painted).replace("func makeQrImage()", "func makeGradientQrImage()"),
+  ].join("\n\n") + "\n",
   "utf8",
 );
 

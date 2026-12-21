@@ -1,6 +1,6 @@
 import { swiftString } from "./escaping.mjs";
 
-export function makeSwiftCode(config) {
+export function makeSwiftCode(config, { swiftUI = false } = {}) {
   // QrThemes.shared.all is defined in this order in the shared library.
   const themeIndexes = {
     aurora: 0,
@@ -27,6 +27,7 @@ export function makeSwiftCode(config) {
   }
 
   const lines = [
+    ...(swiftUI ? ["import SwiftUI"] : []),
     "import UIKit",
     "import StyledQrKmp",
     "",
@@ -128,9 +129,45 @@ export function makeSwiftCode(config) {
     "    )",
     "}",
     "",
-    "// Use result.image on success; inspect result.error on failure.",
-    "// result.isEmpty indicates valid blank content.",
   );
+
+  const call = config.logo ? "makeQrImage(logo: logo)" : "makeQrImage()";
+  if (swiftUI) {
+    lines.push(
+      "@MainActor",
+      "struct QrCodeView: View {",
+      "    let result: QrImageRenderResult",
+      "",
+      "    var body: some View {",
+      "        if let image = result.image {",
+      "            Image(uiImage: image)",
+      "                .interpolation(.none)",
+      '                .accessibilityLabel("QR code")',
+      "        } else if let error = result.error {",
+      "            Text(verbatim: error.message)",
+      "        } else {",
+      "            EmptyView()",
+      "        }",
+      "    }",
+      "}",
+      "",
+      `// When the configuration changes, store the result of ${call}.`,
+      "// In your view body, use QrCodeView(result: result).",
+    );
+  } else {
+    lines.push(
+      "@MainActor",
+      "func showQr(_ result: QrImageRenderResult, in imageView: UIImageView) {",
+      "    imageView.contentMode = .scaleAspectFit",
+      "    imageView.image = result.image",
+      "    if let error = result.error {",
+      "        print(error.message)",
+      "    }",
+      "}",
+      "",
+      `// In your view controller, call showQr(${call}, in: imageView).`,
+    );
+  }
 
   return lines.join("\n");
 }
