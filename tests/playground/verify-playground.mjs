@@ -12,6 +12,7 @@ import { initPlayground } from "../../build/docs-site/playground/main.mjs";
 import {
   getStyledQrThemeIds as webThemeIds,
   StyledQrOptions,
+  StyledQrLogoOptions,
   StyledQrGradientOptions,
   StyledQrExportOptions,
   StyledQrScanabilityOptions,
@@ -19,7 +20,7 @@ import {
   renderStyledQrSvg,
 } from "../../build/docs-site/web/styled-qr-kmp-qrcode-web.mjs";
 
-const adapter = createOptionsAdapter({ StyledQrOptions, StyledQrGradientOptions, StyledQrExportOptions, StyledQrScanabilityOptions });
+const adapter = createOptionsAdapter({ StyledQrLogoOptions, StyledQrOptions, StyledQrGradientOptions, StyledQrExportOptions, StyledQrScanabilityOptions });
 const base = { content: "  Привет 🌍\n", themeId: "fintech", errorCorrection: "H" };
 const inherited = createConfig(base);
 assert.equal(inherited.content, base.content);
@@ -47,6 +48,72 @@ for (const platform of ["web", "android", "android-view", "compose", "ios"]) {
   assert.doesNotMatch(code, /foregroundAlpha|foregroundHex/);
   assert.doesNotMatch(generateExample(platform, inherited).code, /foregroundGradient/);
 }
+const logoBytes = await readFile("build/docs-site/playground/logo.png");
+const dataUri = "data:image/png;base64," + logoBytes.toString("base64");
+const logo = { dataUri, sizeFraction: 0.16, paddingFraction: 0.02, backgroundShape: "rounded-square" };
+const stamped = createConfig({ ...base, gradient, logo, content: "https://eugeneponomarev.github.io/styled-qr-kmp/" });
+assert.equal(adapter.scanability(stamped).logoIsRendered, true);
+assert.equal(adapter.scanability(inherited).logoIsRendered, false);
+assert.equal(withOutput(stamped, 512).logo, stamped.logo);
+assert.ok(renderPreview(stamped, adapter, renderStyledQrSvg).svg.includes(dataUri));
+assert.ok(generateExample("web", stamped).code.includes("options.logo.sizeFraction = 0.16"));
+assert.ok(!generateExample("web", stamped).code.includes(dataUri));
+assert.match(generateExample("ios", stamped).note, /UIImage/);
+for (const invalid of [{ sizeFraction: 0.26 }, { paddingFraction: -1 }, { backgroundShape: "diamond" }]) {
+  assert.throws(() => createConfig({ ...base, logo: { ...logo, ...invalid } }), RangeError);
+}
+const tintedLogo = { ...logo, backgroundHex: "#efdeff", backgroundAlpha: 128, cornerRadiusFraction: 0.35 };
+const tinted = createConfig({ ...base, content: stamped.content, gradient, logo: tintedLogo });
+for (const platform of ["android", "android-view", "compose", "ios", "web"]) {
+  const { code, note } = generateExample(platform, tinted);
+  assert.ok(!code.includes(dataUri) && !note.includes(dataUri));
+  for (const field of ["sizeFraction = 0.16", "paddingFraction = 0.02", "backgroundAlpha = 128",
+    "cornerRadiusFraction = 0.35", 'backgroundHex = "#efdeff"', "foregroundGradient ="]) {
+    assert.ok(code.includes(field), platform + " missing " + field);
+  }
+  const plain = generateExample(platform, inherited).code;
+  assert.ok(!plain.includes("createLogoOptions()"));
+  assert.ok(!plain.includes("renderWithLogo("));
+}
+for (const [shape, name] of [["square", "Square"], ["rounded-square", "RoundedSquare"], ["circle", "Circle"]]) {
+  const sample = createConfig({ ...base, logo: { ...logo, backgroundShape: shape, backgroundAlpha: 0 } });
+  assert.ok(generateExample("ios", sample).code.includes("backgroundShape = ." + name.toLowerCase()));
+  for (const platform of ["android", "android-view", "compose"]) {
+    const code = generateExample(platform, sample).code;
+    assert.ok(code.includes("QrLogoBackgroundShape." + name));
+    assert.ok(code.includes("backgroundAlpha = 0"));
+    assert.ok(!code.includes("backgroundHex ="));
+    assert.ok(code.includes(platform === "android" ? "logoDataUri = logoDataUri" : "logo = logo"));
+  }
+}
+console.log("Native logo examples and theme inheritance: PASS");
+assert.equal(adapter.style(tinted).logo.backgroundAlpha, 128);
+assert.equal(adapter.style(tinted).logo.backgroundHex, "#efdeff");
+assert.match(generateExample("web", tinted).code, /options.logo.cornerRadiusFraction = 0.35/);
+for (const backgroundAlpha of [0, 255]) {
+  const circle = createConfig({ ...base, logo: { ...tintedLogo, backgroundShape: "circle", backgroundAlpha } });
+  assert.equal(adapter.style(circle).logo.backgroundAlpha, backgroundAlpha);
+  assert.equal(adapter.style(circle).logo.cornerRadiusFraction, null);
+}
+for (const invalid of [{ cornerRadiusFraction: 0.51 }, { backgroundAlpha: 256 }, { backgroundHex: "#xyz" }]) {
+  assert.throws(() => createConfig({ ...base, logo: { ...logo, ...invalid } }));
+}
+function checkLogo(content, layout) {
+  const config = createConfig({ ...base, content, logo: layout });
+  return createChecks(config, adapter, analyzeStyledQrScanability)(config.output, false).logoBudget;
+}
+const budget = checkLogo("a".repeat(52), logo);
+assert.ok(budget.used < budget.limit && !budget.error);
+const oversized = checkLogo("a".repeat(52), { ...logo, sizeFraction: 0.25, paddingFraction: 0.12 });
+assert.ok(oversized.used > oversized.limit && oversized.error);
+assert.match(oversized.advice, /over the limit/);
+const overlap = checkLogo("a", logo);
+assert.equal(overlap.limit, undefined);
+assert.match(overlap.advice, /function pattern/);
+assert.equal(checkLogo("a", null), null);
+console.log("Logo impact and placement guidance: PASS");
+console.log("Logo layout and Web export options: PASS");
+
 const unsafeGradient = createConfig({ ...base, gradient: { ...gradient, endColor: "#ffffff" } });
 assert.equal(renderPreview(unsafeGradient, adapter, renderStyledQrSvg).failed, true);
 
@@ -570,6 +637,9 @@ for (const id of [
 for (const key of ["start", "end"]) {
   for (const suffix of ["", "-hex", "-error", "X", "Y"]) elements["gradient-" + key + suffix] = element();
 }
+for (const key of "file drop size padding shapes demo choose remove reset thumb name dimensions message selected settings empty budget meter usage advice size-label padding-label radius opacity color hex radius-row radius-label opacity-label opacity-note color-error inherit".split(" ")) {
+  elements["logo-" + key] = element();
+}
 const testDocument = {
   createElement: () => element(),
   querySelector(selector) {
@@ -1079,7 +1149,16 @@ if (process.argv.includes("--emit-kotlin")) {
     "",
     imports,
     "",
+    generateExample("android", tinted).code.split("\n\n").slice(1).join("\n\n"),
+    "",
     "class GeneratedPlaygroundKotlinTest {",
+    "    @kotlin.test.Test",
+    "    fun generatedLogoIsEmbedded() {",
+    '        val uri = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="',
+    "        val image = kotlin.test.assertNotNull(renderWithLogo(uri))",
+    "        kotlin.test.assertTrue(image.contains(uri))",
+    "    }",
+    "",
     "    @kotlin.test.Test",
     "    fun generatedExampleProducesSvg() {",
     indentedBody,
@@ -1135,6 +1214,7 @@ if (process.argv.includes("--emit-kotlin")) {
       "package playground.generated",
       "",
       generatedCompose,
+      generateExample("compose", tinted).code.split("\n\n").slice(1).join("\n\n"),
       "",
     ].join("\n"),
     "utf8",
@@ -1200,6 +1280,8 @@ if (process.argv.includes("--emit-kotlin")) {
     "    fun configureGeneratedView() {",
     indentedActivityBody,
     "    }",
+    generateExample("android-view", tinted).code.split(activityMarker)[1]
+      .split("\n").map(line => line ? "    " + line : "").join("\n"),
     "}",
     "",
     "class GeneratedViewXmlTest {",
@@ -1270,6 +1352,7 @@ await mkdir(swiftFixtureDirectory, { recursive: true });
 await writeFile(
   new URL("GeneratedPlayground.swift", swiftFixtureDirectory),
   [generatedSwift, ...extraSwift,
+    generateExample("ios", tinted).code.split("\n\n").slice(1).join("\n\n"),
     gradientSwift.slice(gradientSwift.indexOf("@MainActor")).replace("func makeQrImage()", "func makeGradientQrImage()")].join("\n\n") + "\n",
   "utf8",
 );

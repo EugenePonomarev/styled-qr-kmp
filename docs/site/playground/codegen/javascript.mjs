@@ -11,9 +11,20 @@ export function makeWebCode(config) {
       "options.foregroundGradient = gradient;",
     );
   }
+  const logo = [];
+  if (config.logo) {
+    const { dataUri, ...layout } = config.logo;
+    logo.push(
+      "// Supply a base64 PNG, JPEG or WebP data URI from your app.",
+      "options.logoDataUri = logoDataUri;",
+      "options.logo = new StyledQrLogoOptions();",
+      ...Object.entries(layout).map(([key, value]) => `options.logo.${key} = ${JSON.stringify(value)};`),
+    );
+  }
   const lines = [
     'import {',
     '  StyledQrOptions,',
+    ...(config.logo ? ['  StyledQrLogoOptions,'] : []),
     ...(config.gradient ? ['  StyledQrGradientOptions,'] : []),
     ...(png
       ? ['  StyledQrExportOptions,', '  renderStyledQrPng,']
@@ -25,6 +36,7 @@ export function makeWebCode(config) {
     ...Object.entries(styleFields(config)).map(([key, value]) =>
       `options.${key} = ${JSON.stringify(value)};`),
     ...gradient,
+    ...logo,
   ];
 
   lines.push(
@@ -43,5 +55,14 @@ export function makeWebCode(config) {
     '}',
   );
 
+  if (config.logo) {
+    const body = lines.splice(lines.indexOf("") + 1);
+    lines.push(
+      "export async function renderWithLogo(logoDataUri) {",
+      ...body.map(line => line ? "  " + line : ""),
+      "  return result;",
+      "}",
+    );
+  }
   return lines.join("\n");
 }

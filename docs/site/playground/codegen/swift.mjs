@@ -31,14 +31,30 @@ export function makeSwiftCode(config) {
     "import StyledQrKmp",
     "",
     "@MainActor",
-    "func makeQrImage() -> QrImageRenderResult {",
+    config.logo
+      ? "func makeQrImage(logo: UIImage) -> QrImageRenderResult {"
+      : "func makeQrImage() -> QrImageRenderResult {",
     `    let content = ${swiftContent}`,
     `    let theme = QrThemes.shared.all[${themeIndexes[config.themeId]}]`,
-    "    let baseStyle = theme.createStyle(logo: nil)",
+    config.logo
+      ? "    let baseStyle = theme.createStyle(logo: theme.createLogoOptions())"
+      : "    let baseStyle = theme.createStyle(logo: nil)",
     "    let options = QrStyleConfiguration.companion.fromStyle(",
     "        style: baseStyle",
     "    )",
   ];
+
+  if (config.logo) {
+    const { sizeFraction, paddingFraction, backgroundShape, backgroundHex, backgroundAlpha, cornerRadiusFraction } = config.logo;
+    lines.push(
+      `    options.logo?.sizeFraction = ${sizeFraction}`,
+      `    options.logo?.paddingFraction = ${paddingFraction}`,
+      `    options.logo?.backgroundShape = .${swiftShapes[backgroundShape]}`,
+    );
+    if (backgroundHex != null) lines.push(`    options.logo?.backgroundHex = ${swiftString(backgroundHex)}`);
+    if (backgroundAlpha != null) lines.push(`    options.logo?.backgroundAlpha = ${backgroundAlpha}`);
+    if (cornerRadiusFraction != null) lines.push(`    options.logo?.cornerRadiusFraction = ${cornerRadiusFraction}`);
+  }
 
   if (config.modules.shape !== null) {
     lines.push(
@@ -108,7 +124,7 @@ export function makeSwiftCode(config) {
     "        sizePoints: 240.0,",
     `        errorCorrection: .${config.errorCorrection.toLowerCase()},`,
     "        scale: 0.0,",
-    "        logo: nil",
+    config.logo ? "        logo: logo" : "        logo: nil",
     "    )",
     "}",
     "",

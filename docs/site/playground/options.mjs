@@ -23,7 +23,7 @@ export function styleFields(config) {
 }
 
 // The entry module resolves the Web package path for both local and published builds.
-export function createOptionsAdapter({ StyledQrOptions, StyledQrGradientOptions, StyledQrExportOptions, StyledQrScanabilityOptions }) {
+export function createOptionsAdapter({ StyledQrLogoOptions, StyledQrOptions, StyledQrGradientOptions, StyledQrExportOptions, StyledQrScanabilityOptions }) {
   /** @param {import("./config.mjs").PlaygroundConfig} config */
   function style(config) {
     const options = new StyledQrOptions();
@@ -31,6 +31,11 @@ export function createOptionsAdapter({ StyledQrOptions, StyledQrGradientOptions,
     if (config.gradient) {
       const { startColor, endColor, ...points } = config.gradient;
       options.foregroundGradient = Object.assign(new StyledQrGradientOptions(startColor, endColor), points);
+    }
+    if (config.logo) {
+      const { dataUri, ...layout } = config.logo;
+      options.logoDataUri = dataUri;
+      options.logo = Object.assign(new StyledQrLogoOptions(), layout);
     }
     return options;
   }
@@ -44,7 +49,7 @@ export function createOptionsAdapter({ StyledQrOptions, StyledQrGradientOptions,
     const options = new StyledQrScanabilityOptions();
     options.style = style(config);
     if (config.output.format === "png") options.output = raster(config.output);
-    options.logoIsRendered = false;
+    options.logoIsRendered = config.logo != null;
     return options;
   }
 

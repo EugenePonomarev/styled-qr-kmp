@@ -339,3 +339,55 @@ pre { margin: 0; padding: 12px 24px 26px; overflow: auto; font-size: 14px; }
   .toolbar { flex-wrap: wrap; }
   .toolbar #output { order: 1; flex-basis: 100%; }
 }
+
+#logos{border-top:1px solid #dedee4;padding-top:20px;margin:22px 0;font-size:14px}
+#logos [hidden]{display:none!important}
+.logo-heading,#logo-selected,.logo-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.logo-heading{justify-content:space-between;margin-bottom:14px}
+.logo-heading h2{margin:0;font-size:24px}
+#logos button{font-size:14px;padding:11px 14px;border-radius:10px}
+#logos #logo-reset{color:#5943d3;padding:0;border:0;background:none}
+#logo-drop{border:1.5px dashed #bbb4e4;background:#faf9ff;border-radius:14px;padding:18px 10px;text-align:center}
+#logo-drop.over{background:#e2deff}
+#logo-selected,.logo-actions{justify-content:center}
+#logo-selected{text-align:left}
+#logo-name{overflow-wrap:anywhere}
+#logo-thumb{width:54px;height:54px;object-fit:contain}
+#logos small{display:block;color:#575762;font-size:13px;margin-top:7px;line-height:1.45}
+#logos .logo-actions{margin-top:14px}
+#logos #logo-choose{color:white;background:#18181c}
+#logos #logo-remove,#logo-message{color:#ac2435}
+#logos label{display:block;margin:19px 0 10px;font-weight:650}
+#logos output{float:right;color:#5740ca}
+#logos input[type=range]{width:100%;accent-color:#5943d3;margin:0 0 12px;padding:0}
+#logo-shapes button{flex:1;padding:11px 5px}
+#logo-shapes button[aria-pressed=true]{color:#5943d3;border-color:#5943d3;background:#efedff}
+.preview-frame:has(#preview[hidden])::before{content:"Preview unavailable";display:grid;place-items:center;width:min(100%,284px);color:#29263c;background:#ffffffde;border-radius:14px;aspect-ratio:1;font-size:14px}
+@media (min-width: 761px) { .preview-frame:has(#preview[hidden])::before { width: min(100%, 40vh, 284px); } }
+
+#logo-shapes button::before {
+  content: "";
+  display: block;
+  width: 21px;
+  height: 21px;
+  background: currentColor;
+  margin: 0 auto 8px;
+}
+#logo-shapes [value="rounded-square"]::before { border-radius: 25%; }
+#logo-shapes [value="circle"]::before { border-radius: 50%; }
+#logo-settings .logo-heading { margin: 16px 0 8px; }
+#logos #logo-inherit { color: #5943d3; border: 0; background: none; padding: 4px; }
+.logo-paint { display: flex; align-items: center; border: 1px solid #cccdd3; border-radius: 12px; padding: 4px 10px; }
+.logo-paint input { padding: 4px; border: 0; background: transparent; }
+#logo-color { width: 44px; height: 42px; cursor: pointer; }
+#logo-hex { flex: 1; min-width: 0; }
+#logos #logo-color-error { color: #ac2435; }
+#logos #logo-opacity-note { padding: 10px; color: #693c03; background: #fff5dc; border-radius: 8px; }
+
+#logo-budget { margin: 4px 0 20px; padding: 14px; border-radius: 12px; background: #f5f4ff; }
+#logo-budget .logo-heading { margin: 0; gap: 4px 10px; }
+#logo-usage { font-variant-numeric: tabular-nums; font-weight: 600; }
+#logo-meter { display: block; width: 100%; height: 12px; margin: 8px 0; accent-color: #5943d3; }
+#logo-budget[data-error="true"] { background: #fff2f3; color: #991b32; }
+#logo-budget[data-error="true"] #logo-meter { accent-color: #af203f; }
+#logo-budget[data-error="true"] #logo-advice { color: inherit; }

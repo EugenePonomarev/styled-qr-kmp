@@ -18,7 +18,7 @@ export function makeComposeCode(config) {
     "import io.github.eugeneponomarev.styledqr.theme.QrThemes",
     "",
     "@Composable",
-    "fun QrExample() {",
+    config.logo ? "fun QrExample(logo: android.graphics.Bitmap) {" : "fun QrExample() {",
     ...kotlinStyle(config, "    "),
     "",
     "    StyledQrCode(",
@@ -26,6 +26,7 @@ export function makeComposeCode(config) {
     "        modifier = Modifier.size(240.dp),",
     `        errorCorrection = QrErrorCorrectionLevel.${config.errorCorrection},`,
     "        style = style,",
+    ...(config.logo ? ["        logo = logo,"] : []),
     "    )",
     "}",
   ].join("\n");

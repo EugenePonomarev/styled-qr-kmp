@@ -25,9 +25,20 @@ export function makeAndroidCode(config) {
     "        text = content,",
     `        errorCorrection = QrErrorCorrectionLevel.${config.errorCorrection},`,
     "    )",
-    "    SvgQrRenderer.render(qrCode, style)",
+    config.logo
+      ? "    SvgQrRenderer.render(qrCode, style, logoDataUri = logoDataUri)"
+      : "    SvgQrRenderer.render(qrCode, style)",
     "}",
   ];
 
+  if (config.logo) {
+    const body = lines.splice(lines.indexOf("") + 1);
+    lines.push(
+      "fun renderWithLogo(logoDataUri: String): String? {",
+      ...body.map(line => line ? "    " + line : ""),
+      "    return svg",
+      "}",
+    );
+  }
   return lines.join("\n");
 }

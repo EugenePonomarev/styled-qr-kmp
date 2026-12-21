@@ -3,7 +3,9 @@ import { finderGeometry } from "./module-controls.mjs";
 // Crop the top-left marker with one module of padding from a fixed sample.
 // The sample never includes the user's content or export dimensions.
 function thumbnail(config, field, value, adapter, renderSvg, manualRadius) {
-  const options = adapter.style(config);
+  const options = adapter.style({ ...config, logo: null, gradient: null, colors: null });
+  options.backgroundHex = "#ffffff";
+  options.foregroundHex = options.finderOuterColorHex = options.finderCenterColorHex = "#000000";
   options.quietZoneModules = 4;
   options[field] = value || null;
   const geometry = finderGeometry(config.themeId, options.finderOuterShape, options.finderCenterShape);
@@ -54,11 +56,7 @@ export function createFinderControls(document, refresh, adapter, renderSvg) {
       },
       sync(config, otherShape, manualRadius) {
         if (document.activeElement !== hex) syncColor();
-        const { outer, center } = config.finders;
-        const key = JSON.stringify([
-          config.themeId, config.colors, config.gradient, manualRadius,
-          outer.colorHex, center.colorHex, otherShape,
-        ]);
+        const key = JSON.stringify([config.themeId, manualRadius, otherShape]);
         if (previous === key) return;
         previous = key;
         for (const input of inputs) {

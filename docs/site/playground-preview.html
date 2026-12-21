@@ -318,6 +318,50 @@
             <p id="foreground-opacity-error" class="module-error" role="status" hidden>Enter a whole number from 0 to 100. The last valid opacity is still in use.</p>
           </div>
         </section>
+        <section id="logos">
+          <div class="logo-heading"><h2>Logo</h2><button type="button" id="logo-reset">Reset logo</button></div>
+          <div id="logo-drop">
+            <div id="logo-empty"><strong>Drop your logo here</strong><small>PNG, JPEG or WebP · Up to 5 MB</small></div>
+            <div id="logo-selected" hidden><img id="logo-thumb" alt=""><div><strong id="logo-name"></strong><small id="logo-dimensions"></small></div></div>
+            <div class="logo-actions"><button type="button" id="logo-choose">Choose image</button><button type="button" id="logo-demo">Use Dalma logo</button><button type="button" id="logo-remove" hidden>Remove</button></div>
+            <input type="file" accept="image/png,image/jpeg,image/webp" id="logo-file" hidden>
+          </div>
+          <small id="logo-local">Your image stays in this browser.</small>
+          <div role="status" id="logo-message"></div>
+          <div id="logo-settings" hidden>
+            <label for="logo-size">Logo size <output id="logo-size-label">16%</output></label><input id="logo-size" type="range" min="5" max="25" value="16">
+            <label for="logo-padding">Padding <output id="logo-padding-label">2%</output></label><input id="logo-padding" type="range" min="0" max="12" value="2">
+            <div id="logo-budget" hidden>
+              <div class="logo-heading"><strong>Logo impact</strong><span id="logo-usage"></span></div>
+              <progress id="logo-meter" aria-label="Logo codeword budget used"></progress>
+              <small id="logo-advice" role="status"></small>
+            </div>
+            <strong>Background shape</strong>
+            <div class="logo-actions" id="logo-shapes" role="group" aria-label="Logo background shape">
+              <button type="button" aria-pressed="false" value="square">Square</button>
+              <button type="button" aria-pressed="true" value="rounded-square">Rounded</button>
+              <button type="button" aria-pressed="false" value="circle">Circle</button>
+            </div>
+            <div id="logo-radius-row">
+              <label for="logo-radius">Corner radius <output id="logo-radius-label">18%</output></label>
+              <input id="logo-radius" type="range" min="0" max="50" value="18">
+            </div>
+            <div class="logo-heading">
+              <strong>Background color</strong>
+              <button type="button" id="logo-inherit">Use theme</button>
+            </div>
+            <div class="logo-paint">
+              <input id="logo-color" type="color" value="#ffffff" aria-label="Logo background color">
+              <input id="logo-hex" type="text" placeholder="Auto" aria-label="Logo background HEX"
+                     aria-describedby="logo-color-error" maxlength="7" spellcheck="false" autocomplete="off">
+            </div>
+            <small id="logo-color-error" role="status" hidden>Enter a six-digit HEX color. The last valid color is still in use.</small>
+            <label for="logo-opacity">Background opacity <output id="logo-opacity-label">100%</output></label>
+            <input id="logo-opacity" type="range" min="0" max="100" value="100">
+            <small id="logo-opacity-note" hidden>Contrast cannot be measured with a translucent logo background. Test the exported code on your target devices.</small>
+            <small>Centered on the QR code. The engine checks placement before export.</small>
+          </div>
+        </section>
         <p class="note">
           The preview and downloads are generated in your browser.
           Test the final image with the scanners and devices you intend to use.

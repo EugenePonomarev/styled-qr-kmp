@@ -37,10 +37,10 @@ function createModules({ shape = null, moduleScale = null, roundedModuleRadiusFr
   });
 }
 
-function alpha(value) {
+function alpha(value, name = "foregroundAlpha") {
   if (value == null) return null;
   if (!Number.isInteger(value) || value < 0 || value > 255) {
-    throw new RangeError("foregroundAlpha must be an integer between 0 and 255.");
+    throw new RangeError(`${name} must be an integer between 0 and 255.`);
   }
   return value;
 }
@@ -76,6 +76,23 @@ export function createOutput(sizePx) {
   });
 }
 
+function createLogo(logo) {
+  if (logo == null) return null;
+  const { dataUri, sizeFraction, paddingFraction, backgroundShape } = logo;
+  if (!/^data:image\/(png|jpeg|webp);base64,/.test(dataUri)) throw new TypeError("Invalid logo data URI");
+  return Object.freeze({
+    dataUri,
+    sizeFraction: optionalNumber("logo size", sizeFraction ?? 0.16, 0.05, 0.25),
+    paddingFraction: optionalNumber("logo padding", paddingFraction ?? 0.02, 0, 0.12),
+    ...(logo.backgroundHex == null ? {} : { backgroundHex: hex(logo.backgroundHex) }),
+    ...(logo.backgroundAlpha == null ? {} : { backgroundAlpha: alpha(logo.backgroundAlpha, "logo.backgroundAlpha") }),
+    ...(backgroundShape !== "rounded-square" || logo.cornerRadiusFraction == null ? {} : {
+      cornerRadiusFraction: optionalNumber("logo corner radius", logo.cornerRadiusFraction, 0, 0.5),
+    }),
+    backgroundShape: choice("logo shape", backgroundShape, ["square", "rounded-square", "circle"]),
+  });
+}
+
 function createGradient(gradient) {
   if (gradient == null) return null;
   const { startColor, endColor, startX, startY, endX, endY } = gradient;
@@ -94,6 +111,7 @@ function createGradient(gradient) {
  * @property {ReturnType<typeof createModules>} modules Each null field inherits the theme.
  * @property {ReturnType<typeof createFinders>} finders
  * @property {{foreground: string|null, foregroundAlpha: number|null, background: string|null}|null} colors
+ * @property {ReturnType<typeof createLogo>} logo
  * @property {ReturnType<typeof createGradient>} gradient
  * @property {ReturnType<typeof createOutput>} output
  */
@@ -110,6 +128,7 @@ export function createConfig(input) {
     modules: createModules(input),
     finders: createFinders(input),
     gradient,
+    logo: createLogo(input.logo),
     colors: colors === null ? null : Object.freeze({
       foreground: gradient || colors.foreground == null ? null : hex(colors.foreground),
       foregroundAlpha: gradient ? null : alpha(colors.foregroundAlpha),
