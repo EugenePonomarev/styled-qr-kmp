@@ -5,7 +5,7 @@ import { createFinderControls } from "./finder-controls.mjs";
 import { createModuleControls } from "./module-controls.mjs";
 import { renderPreview } from "./renderer.mjs";
 import { createExporter, browserDownload } from "./exporter.mjs";
-import { createChecks, diagnosticText } from "./scanability.mjs";
+import { createChecks, diagnosticText, renderMeasurements } from "./scanability.mjs";
 import { createConfig, withOutput } from "./config.mjs";
 import { generateExample } from "./codegen/index.mjs";
 import { createOptionsAdapter } from "./options.mjs";
@@ -113,6 +113,8 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   const issues = document.querySelector("#issues");
   const checks = document.querySelector("#checks");
   const density = document.querySelector("#density");
+  const measurements = document.querySelector("#measurements");
+  checks.open = document.defaultView?.matchMedia("(min-width: 761px)").matches ?? false;
 
   function updateScanability(config) {
     const report = describeChecks(config.output, checks.open);
@@ -135,6 +137,7 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
     checkState.setAttribute("data-state", state);
     issues.setAttribute("data-state", state);
     issues.textContent = currentSvg ? report.issues : "";
+    if (checks.open) renderMeasurements(document, measurements, report, config);
     density.textContent = report.density;
     scanabilityResult.textContent = report.details;
   }

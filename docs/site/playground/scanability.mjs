@@ -125,15 +125,95 @@ export function createChecks(config, adapter, analyze) {
       : "Pixels per module: unavailable for SVG without an output size");
     const values = expanded ? PNG_SIZES.map(size => {
       const pixels = measure(size)?.report?.measurements.pixelsPerModule;
-      return `${size} px → ${pixels ?? "—"}`;
+      return { size, pixels };
     }) : [];
     return {
       metrics,
+      measurements,
+      contrast,
+      sizes: values,
       logoBudget: config.logo ? logoBudget(report) : null,
       state,
       issues: messages.join(" "),
       details: lines.join("\n"),
-      density: expanded ? "PNG pixels per module · " + values.join(" · ") : "",
+      density: expanded ? "PNG pixels per module · " + values.map(
+        ({ size, pixels }) => `${size} px → ${pixels ?? "—"}`,
+      ).join(" · ") : "",
     };
   };
+}
+
+function marginText(value) {
+  if (value == null) return "—";
+  if (value === 0) return "0.00";
+  if (Math.abs(value) < 0.005) return value < 0 ? "−0.01 to 0" : "0 to +0.01";
+  return (value > 0 ? "+" : "−") + Math.abs(value).toFixed(2);
+}
+
+export function renderMeasurements(document, container, report, config) {
+  container.replaceChildren();
+  const { measurements: m, contrast, sizes, logoBudget } = report;
+  if (!m) {
+    container.textContent = report.details;
+    return;
+  }
+
+  function add(parent, tag, text = "", className = "") {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = text;
+    parent.append(element);
+    return element;
+  }
+
+  function section(title, subtitle) {
+    const group = add(container, "section");
+    const heading = add(group, "h3", title);
+    if (subtitle) add(heading, "small", subtitle);
+    return group;
+  }
+
+  function row(group, label, value, caution = false) {
+    const line = add(group, "div", "", caution ? "reading caution" : "reading");
+    add(line, "span", label);
+    add(line, "b", value);
+  }
+
+  const qr = section("QR structure");
+  row(qr, "Version", m.version);
+  row(qr, "Matrix", `${m.matrixModules} × ${m.matrixModules}`);
+  row(qr, "Correction", m.errorCorrection === config.errorCorrection
+    ? m.errorCorrection : `${m.errorCorrection} (min ${config.errorCorrection})`);
+  row(qr, "Quiet zone", `${m.quietZoneModules} modules`, m.quietZoneModules < 4);
+
+  const colors = section("Contrast");
+  const gap = m.contrastMargin;
+  const required = gap == null || m.minContrastRatio == null
+    ? "—" : Number((m.minContrastRatio - gap).toFixed(2)) + ":1";
+  row(colors, "Minimum", contrast ?? "Unavailable", gap < 0);
+  row(colors, "Required", required);
+  row(colors, "Margin", marginText(gap), gap < 0);
+  if (gap == null) add(colors, "small", "Test on the intended surface.");
+
+  const png = section("PNG export", "Pixels per module");
+  const grid = add(png, "div", "", "px-grid");
+  for (const { size, pixels } of sizes) {
+    const selected = config.output.sizePx === size;
+    const cell = add(grid, "div", "", selected ? "selected" : "");
+    if (selected) cell.setAttribute("aria-current", "true");
+    add(cell, "span", size + " px");
+    add(cell, "b", pixels ?? "—");
+  }
+
+  if (logoBudget) {
+    const { used, limit, error, advice } = logoBudget;
+    const logo = section("Logo impact", limit ? `${used} / ${limit} codewords` : "");
+    if (limit) {
+      const bar = add(logo, "progress", "", error ? "over" : "");
+      bar.max = limit;
+      bar.value = Math.min(used, limit);
+      bar.setAttribute("aria-label", "Codewords in the most affected block");
+    }
+    add(logo, "small", advice);
+  }
 }
