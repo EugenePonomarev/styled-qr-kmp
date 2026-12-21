@@ -1,5 +1,5 @@
 import { kotlinString } from "./escaping.mjs";
-import { kotlinStyle } from "./kotlin-style.mjs";
+import { finderImports, kotlinStyle } from "./kotlin-style.mjs";
 
 export function makeAndroidViewCode(config) {
   return [
@@ -15,6 +15,7 @@ export function makeAndroidViewCode(config) {
     config.modules.functionPatternStyle === null
       ? "// QrModuleShape and QrErrorCorrectionLevel."
       : "// QrModuleShape, QrFunctionPatternStyle and QrErrorCorrectionLevel.",
+    ...finderImports(config).map(line => `// ${line}`),
     "",
     ...kotlinStyle(config),
     "",

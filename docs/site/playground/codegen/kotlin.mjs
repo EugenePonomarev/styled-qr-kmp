@@ -1,10 +1,11 @@
 import { kotlinString } from "./escaping.mjs";
-import { kotlinStyle } from "./kotlin-style.mjs";
+import { finderImports, kotlinStyle } from "./kotlin-style.mjs";
 
 export function makeAndroidCode(config) {
   const lines = [
     "import io.github.eugeneponomarev.styledqr.core.QrCodeGenerator",
     "import io.github.eugeneponomarev.styledqr.core.QrErrorCorrectionLevel",
+    ...finderImports(config),
     ...(config.modules.functionPatternStyle === null ? [] : [
       "import io.github.eugeneponomarev.styledqr.render.QrFunctionPatternStyle",
     ]),

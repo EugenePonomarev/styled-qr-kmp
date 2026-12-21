@@ -27,6 +27,73 @@ assert.equal(adapter.style(inherited).foregroundHex, null);
 assert.equal(adapter.scanability(inherited).output, null);
 assert.throws(() => adapter.raster(inherited.output), TypeError);
 
+const finderOverrides = {
+  finderOuterShape: "rounded-square", finderCenterShape: "circle",
+  finderOuterColorHex: "#112457", finderCenterColorHex: "#603cdf",
+};
+for (const platform of ["android", "android-view", "compose", "ios"]) {
+  const example = overrides => generateExample(platform, createConfig({ ...base, ...overrides })).code;
+  assert.doesNotMatch(example({}), /finder(Outer|Center)|QrFinderPatternLayerShape/);
+  const colorOnly = example({ finderCenterColorHex: "#603cdf" });
+  assert.ok(colorOnly.includes('finderCenterColorHex = "#603cdf"'));
+  assert.doesNotMatch(colorOnly, /finderOuter|finderCenterShape|QrFinderPatternLayerShape/);
+  for (const [shape, name] of Object.entries({
+    square: "Square", "rounded-square": "RoundedSquare", circle: "Circle", diamond: "Diamond",
+  })) {
+    const code = example({ finderOuterShape: shape, finderCenterColorHex: "#112457" });
+    const value = platform === "ios" ? "." + name.toLowerCase() : "QrFinderPatternLayerShape." + name;
+    assert.ok(code.includes("finderOuterShape = " + value), platform);
+    assert.ok(code.includes('finderCenterColorHex = "#112457"'));
+    assert.doesNotMatch(code, /finderOuterColorHex|finderCenterShape/);
+    if (platform !== "ios") assert.ok(code.includes("render.QrFinderPatternLayerShape"));
+  }
+  const both = example(finderOverrides);
+  assert.ok(both.includes('finderOuterColorHex = "#112457"'));
+  assert.ok(both.includes("finderCenterShape = " + (platform === "ios" ? ".circle" : "QrFinderPatternLayerShape.Circle")));
+}
+console.log("Native finder examples and independent inheritance: PASS");
+
+const branded = createConfig({ ...base, ...finderOverrides });
+assert.ok(Object.isFrozen(branded.finders));
+assert.throws(() => { branded.finders.outer.shape = "circle"; }, TypeError);
+assert.throws(() => { branded.finders.center.colorHex = "#000000"; }, TypeError);
+assert.equal(withOutput(branded, 512).finders, branded.finders);
+assert.doesNotMatch(generateExample("web", inherited).code, /options\.finder/);
+for (const [key, value] of Object.entries(finderOverrides)) {
+  const png = withOutput(branded, 512);
+  assert.equal(adapter.style(inherited)[key], null);
+  assert.equal(adapter.style(branded)[key], value);
+  assert.equal(adapter.scanability(png).style[key], value);
+  for (const config of [branded, png]) {
+    assert.ok(generateExample("web", config).code.includes(`options.${key} = "${value}";`));
+  }
+  const reset = adapter.style(createConfig({ ...base, ...finderOverrides, [key]: null }));
+  for (const [other, expected] of Object.entries(finderOverrides)) {
+    assert.equal(reset[other], other === key ? null : expected);
+  }
+  const invalid = key.endsWith("Shape") ? "triangle" : "#zzzzzz";
+  assert.throws(() => createConfig({ ...base, [key]: invalid }), key.endsWith("Shape") ? RangeError : TypeError);
+}
+const finderShapes = [null, "square", "rounded-square", "circle", "diamond"];
+for (const finderOuterShape of finderShapes) {
+  for (const finderCenterShape of finderShapes) {
+    const config = createConfig({ ...base, ...finderOverrides, finderOuterShape, finderCenterShape });
+    const expected = Object.assign(new StyledQrOptions(), {
+      themeId: base.themeId, errorCorrection: base.errorCorrection,
+      ...finderOverrides, finderOuterShape, finderCenterShape,
+    });
+    const preview = renderPreview(config, adapter, renderStyledQrSvg);
+    assert.ok(preview.svg, preview.message);
+    assert.equal(preview.svg, renderStyledQrSvg(base.content, expected).svg);
+  }
+}
+for (const key of ["finderOuterColorHex", "finderCenterColorHex"]) {
+  const unsafe = createConfig({ ...base, [key]: "#ffffff" });
+  const preview = renderPreview(unsafe, adapter, renderStyledQrSvg);
+  assert.ok(preview.failed && !preview.svg);
+}
+console.log("Finder layers, inheritance and Web rendering: PASS");
+
 // This URL produces a matrix with an alignment pattern. Small payloads may
 // have no alignment marker, making two of the explicit modes look identical.
 const patternInput = {
@@ -343,6 +410,10 @@ const elements = {
   "reset-modules": element(),
   "radius-group": element(),
   "diamond-tip": element(),
+  "finder-outer": element(),
+  "finder-center": element(),
+  "finder-warning": element(),
+  "reset-finders": element(),
   patterns: element(),
   "pattern-help": element(),
   zone: element(),
@@ -376,7 +447,22 @@ for (const id of ["module-scale", "corner-radius"]) {
   for (const suffix of ["", "-number", "-reset", "-error"]) elements[id + suffix] = element();
 }
 
-for (const id of ["patterns", "zone", "shape", "ecc", "code-platform", "output"]) {
+for (const id of ["finder-outer", "finder-center"]) {
+  for (const suffix of ["custom", "hex", "error", "color"]) {
+    elements[id + "-" + suffix] = element({ defaultValue: "#112244", value: "#112244" });
+  }
+  const group = elements[id];
+  const inputs = ["", "square", "rounded-square", "circle", "diamond"].map(value => {
+    const image = element();
+    return {
+      value,
+      set checked(on) { if (on) group.value = value; },
+      nextElementSibling: { querySelector: () => image },
+    };
+  });
+  group.querySelectorAll = () => inputs;
+}
+for (const id of ["finder-outer", "finder-center", "patterns", "zone", "shape", "ecc", "code-platform", "output"]) {
   elements[id].querySelector = selector => {
     assert.equal(selector, "input:checked");
     return elements[id];
@@ -500,8 +586,11 @@ elements.theme.value = "fintech";
 elements.theme.dispatch("change");
 elements["module-scale"].value = "75";
 elements["module-scale"].dispatch("input");
+const roundedSample = elements["finder-center"].querySelectorAll("input")[2].nextElementSibling.querySelector("img");
+const originalSample = roundedSample.src;
 elements["corner-radius"].value = "0";
 elements["corner-radius"].dispatch("input");
+assert.notEqual(roundedSample.src, originalSample);
 assert.match(elements["generated-code"].textContent, /options\.roundedModuleRadiusFraction = 0;/);
 elements.shape.value = "circle";
 elements.shape.dispatch("change");
@@ -563,6 +652,55 @@ for (const mode of [...patternModes, ""]) {
   assert.ok(elements["pattern-help"].textContent);
 }
 console.log("Function pattern controls and Auto: PASS");
+
+const frame = elements["finder-outer"];
+const center = elements["finder-center"];
+for (const shape of ["square", "rounded-square", "circle", "diamond", ""]) {
+  frame.value = shape;
+  center.value = "circle";
+  frame.dispatch("change");
+  const options = new StyledQrOptions();
+  options.themeId = elements.theme.value;
+  options.errorCorrection = elements.ecc.value;
+  if (shape) options.finderOuterShape = shape;
+  options.finderCenterShape = "circle";
+  assert.equal(previewSvg(), renderStyledQrSvg(initialContent, options).svg);
+  assert.equal(elements["finder-warning"].hidden, shape !== "diamond");
+  assert.match(elements["generated-code"].textContent, /finderCenterShape = "circle"/);
+}
+frame.value = "diamond";
+center.value = "rounded-square";
+center.dispatch("change");
+assert.equal(elements["corner-radius"].value, "35");
+assert.match(elements["generated-code"].textContent, /roundedModuleRadiusFraction = 0\.35/);
+elements["corner-radius"].value = "0";
+elements["corner-radius"].dispatch("input");
+assert.match(elements["generated-code"].textContent, /roundedModuleRadiusFraction = 0;/);
+elements["corner-radius-reset"].dispatch("click");
+assert.equal(elements["corner-radius"].value, "35");
+for (const layer of ["outer", "center"]) {
+  const toggle = elements["finder-" + layer + "-custom"];
+  toggle.checked = true;
+  toggle.dispatch("change");
+  const hex = elements["finder-" + layer + "-hex"];
+  hex.value = layer === "outer" ? "#113366" : "660033";
+  hex.dispatch("input");
+}
+const colored = elements["generated-code"].textContent;
+assert.match(colored, /finderOuterColorHex = "#113366"/);
+assert.match(colored, /finderCenterColorHex = "#660033"/);
+elements["finder-center-hex"].value = "#XYZ";
+elements["finder-center-hex"].dispatch("input");
+assert.equal(elements["finder-center-error"].hidden, false);
+assert.equal(elements["generated-code"].textContent, colored);
+elements["finder-outer-custom"].checked = false;
+elements["finder-outer-custom"].dispatch("change");
+assert.doesNotMatch(elements["generated-code"].textContent, /finderOuterColorHex/);
+assert.match(elements["generated-code"].textContent, /finderCenterColorHex/);
+elements["reset-finders"].dispatch("click");
+assert.equal(elements["corner-radius"].value, "22");
+assert.doesNotMatch(elements["generated-code"].textContent, /options\.finder/);
+console.log("Finder controls and reset: PASS");
 
 // Auto follows the current theme without emitting an explicit shape.
 for (const shape of ["square", "rounded-square", "circle", "diamond", ""]) {
@@ -712,6 +850,12 @@ if (process.argv.includes("--emit-kotlin")) {
   elements.content.value = 'Привет, $QR "example" \\path\n😀';
   elements.theme.value = "aurora";
   elements.shape.value = "rounded-square";
+  frame.value = finderOverrides.finderOuterShape;
+  center.value = finderOverrides.finderCenterShape;
+  elements["finder-outer-custom"].checked = true;
+  elements["finder-center-custom"].checked = true;
+  elements["finder-outer-color"].value = finderOverrides.finderOuterColorHex;
+  elements["finder-center-color"].value = finderOverrides.finderCenterColorHex;
   elements.patterns.value = "preserve-finders-and-alignment";
   elements["module-scale"].value = "77";
   elements["module-scale"].dispatch("input");
@@ -769,6 +913,9 @@ if (process.argv.includes("--emit-kotlin")) {
     indentedBody,
     "",
     "        kotlin.test.assertEquals(QrFunctionPatternStyle.PreserveFindersAndAlignment, style.functionPatternStyle)",
+    "        val finders = style.finderPatternAppearance",
+    "        kotlin.test.assertEquals(QrFinderPatternLayerShape.RoundedSquare, finders.outerShape)",
+    "        kotlin.test.assertEquals(QrFinderPatternLayerShape.Circle, finders.centerShape)",
     "        kotlin.test.assertEquals(0.77, style.moduleScale)",
     "        kotlin.test.assertEquals(0.35, style.roundedModuleRadiusFraction)",
     "        kotlin.test.assertEquals(6, style.quietZoneModules)",
@@ -860,6 +1007,7 @@ if (process.argv.includes("--emit-kotlin")) {
     "import android.app.Activity",
     "import io.github.eugeneponomarev.styledqr.android.StyledQrView",
     "import io.github.eugeneponomarev.styledqr.core.QrErrorCorrectionLevel",
+    "import io.github.eugeneponomarev.styledqr.render.QrFinderPatternLayerShape",
     "import io.github.eugeneponomarev.styledqr.render.QrFunctionPatternStyle",
     "import io.github.eugeneponomarev.styledqr.render.QrModuleShape",
     "import io.github.eugeneponomarev.styledqr.render.QrStyleConfiguration",

@@ -44,6 +44,21 @@ function hex(value) {
   return value;
 }
 
+// Null omits an override and preserves the selected theme's finder layer.
+function createFinderLayer(shape = null, colorHex = null) {
+  return Object.freeze({
+    shape: choice("finder shape", shape, shapes),
+    colorHex: colorHex === null ? null : hex(colorHex),
+  });
+}
+
+function createFinders(input) {
+  return Object.freeze({
+    outer: createFinderLayer(input.finderOuterShape, input.finderOuterColorHex),
+    center: createFinderLayer(input.finderCenterShape, input.finderCenterColorHex),
+  });
+}
+
 export function createOutput(sizePx) {
   if (sizePx === null) return Object.freeze({ format: "svg", sizePx: null });
   return Object.freeze({
@@ -59,6 +74,7 @@ export function createOutput(sizePx) {
  * @property {string} themeId
  * @property {"L"|"M"|"Q"|"H"} errorCorrection Requested minimum.
  * @property {ReturnType<typeof createModules>} modules Each null field inherits the theme.
+ * @property {ReturnType<typeof createFinders>} finders
  * @property {{foreground: string, background: string}|null} colors
  * @property {ReturnType<typeof createOutput>} output
  */
@@ -72,6 +88,7 @@ export function createConfig(input) {
     themeId: choice("theme", themeId, themes),
     errorCorrection: choice("error correction", errorCorrection, corrections),
     modules: createModules(input),
+    finders: createFinders(input),
     colors: colors === null ? null : Object.freeze({
       foreground: hex(colors.foreground),
       background: hex(colors.background),
