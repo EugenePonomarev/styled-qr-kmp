@@ -75,10 +75,15 @@ export function makeSwiftCode(config) {
     lines.push(`    options.quietZoneModules = ${quietZoneModules}`);
   }
 
-  if (config.colors !== null) {
+  if (config.colors?.foreground != null) {
     lines.push(
       `    options.foregroundHex = ${swiftString(config.colors.foreground)}`,
     );
+  }
+  if (config.colors?.foregroundAlpha != null) {
+    lines.push(`    options.foregroundAlpha = ${config.colors.foregroundAlpha}`);
+  }
+  if (config.colors?.background != null) {
     lines.push(
       `    options.backgroundHex = ${swiftString(config.colors.background)}`,
     );

@@ -75,10 +75,15 @@ export function kotlinStyle(config, indent = "") {
     lines.push(`${indent}configuration.quietZoneModules = ${quietZoneModules}`);
   }
 
-  if (config.colors !== null) {
+  if (config.colors?.foreground != null) {
     lines.push(
       `${indent}configuration.foregroundHex = ${kotlinString(config.colors.foreground)}`,
     );
+  }
+  if (config.colors?.foregroundAlpha != null) {
+    lines.push(`${indent}configuration.foregroundAlpha = ${config.colors.foregroundAlpha}`);
+  }
+  if (config.colors?.background != null) {
     lines.push(
       `${indent}configuration.backgroundHex = ${kotlinString(config.colors.background)}`,
     );

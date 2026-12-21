@@ -16,10 +16,9 @@ export function styleFields(config) {
     ...(center.shape === null ? {} : { finderCenterShape: center.shape }),
     ...(outer.colorHex === null ? {} : { finderOuterColorHex: outer.colorHex }),
     ...(center.colorHex === null ? {} : { finderCenterColorHex: center.colorHex }),
-    ...(config.colors === null ? {} : {
-      foregroundHex: config.colors.foreground,
-      backgroundHex: config.colors.background,
-    }),
+    ...(config.colors?.foreground == null ? {} : { foregroundHex: config.colors.foreground }),
+    ...(config.colors?.foregroundAlpha == null ? {} : { foregroundAlpha: config.colors.foregroundAlpha }),
+    ...(config.colors?.background == null ? {} : { backgroundHex: config.colors.background }),
   };
 }
 

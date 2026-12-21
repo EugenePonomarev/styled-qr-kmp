@@ -37,6 +37,14 @@ function createModules({ shape = null, moduleScale = null, roundedModuleRadiusFr
   });
 }
 
+function alpha(value) {
+  if (value == null) return null;
+  if (!Number.isInteger(value) || value < 0 || value > 255) {
+    throw new RangeError("foregroundAlpha must be an integer between 0 and 255.");
+  }
+  return value;
+}
+
 function hex(value) {
   if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value)) {
     throw new TypeError("Expected a six-digit hex color.");
@@ -75,7 +83,7 @@ export function createOutput(sizePx) {
  * @property {"L"|"M"|"Q"|"H"} errorCorrection Requested minimum.
  * @property {ReturnType<typeof createModules>} modules Each null field inherits the theme.
  * @property {ReturnType<typeof createFinders>} finders
- * @property {{foreground: string, background: string}|null} colors
+ * @property {{foreground: string|null, foregroundAlpha: number|null, background: string|null}|null} colors
  * @property {ReturnType<typeof createOutput>} output
  */
 
@@ -90,8 +98,9 @@ export function createConfig(input) {
     modules: createModules(input),
     finders: createFinders(input),
     colors: colors === null ? null : Object.freeze({
-      foreground: hex(colors.foreground),
-      background: hex(colors.background),
+      foreground: colors.foreground == null ? null : hex(colors.foreground),
+      foregroundAlpha: alpha(colors.foregroundAlpha),
+      background: colors.background == null ? null : hex(colors.background),
     }),
     output: createOutput(sizePx),
   });
