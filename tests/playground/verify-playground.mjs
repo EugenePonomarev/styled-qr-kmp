@@ -403,6 +403,10 @@ assert.equal(compact.density, "");
 assert.equal(calls, 1);
 const expanded = describe(styled.output, true);
 assert.equal(expanded.metrics, compact.metrics);
+assert.deepEqual(compact.sizes, []);
+assert.deepEqual(expanded.sizes.map(entry => entry.size), PNG_SIZES);
+assert.ok(expanded.sizes.every(entry => entry.pixels > 0));
+assert.ok(expanded.measurements.contrastMargin > 0);
 for (const size of PNG_SIZES) {
   assert.equal(describe(withOutput(styled, size).output, true).density, expanded.density);
 }
@@ -436,6 +440,7 @@ const partial = createChecks(styled, adapter, (content, options) => {
   return analyzeStyledQrScanability(content, options);
 })(styled.output, true);
 assert.equal(partial.metrics, compact.metrics);
+assert.equal(partial.sizes.find(entry => entry.size === 512).pixels, undefined);
 assert.match(partial.density, /512 px → —/);
 assert.match(partial.density, /1024 px → [0-9]+/);
 
@@ -521,6 +526,7 @@ function element(initial = {}) {
 
     style: { setProperty() {} },
     children: [],
+    replaceChildren() { this.children = []; this.textContent = ""; },
     append(child) { this.children.push(child); },
     addEventListener(name, callback) {
       const previous = listeners.get(name);
@@ -591,6 +597,7 @@ const elements = {
   metrics: element(),
   checks: element(),
   density: element(),
+  measurements: element(),
   output: element(),
   download: element({ disabled: true }),
   "generated-code": element(),
@@ -718,6 +725,9 @@ for (const size of [256, 512, 1024, 2048]) {
 }
 elements.output.value = "";
 elements.output.dispatch("change");
+const groups = elements.measurements.children;
+assert.deepEqual(groups.map(group => group.children[0].textContent), ["QR structure", "Contrast", "PNG export"]);
+assert.equal(groups[2].children[1].children.length, 4);
 elements.checks.open = false;
 assert.match(elements["generated-code"].textContent, /renderStyledQrSvg/);
 assert.match(elements["scanability-result"].textContent, /Pixels per module: unavailable/);

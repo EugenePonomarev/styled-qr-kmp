@@ -270,6 +270,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     max-height: calc(100vh - 32px);
     max-height: calc(100dvh - 32px);
     overflow-y: auto;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: #858298 transparent;
     padding: 6px;
     margin: -6px;
   }
@@ -391,3 +394,33 @@ pre { margin: 0; padding: 12px 24px 26px; overflow: auto; font-size: 14px; }
 #logo-budget[data-error="true"] { background: #fff2f3; color: #991b32; }
 #logo-budget[data-error="true"] #logo-meter { accent-color: #af203f; }
 #logo-budget[data-error="true"] #logo-advice { color: inherit; }
+
+#checks { margin: 12px 0 0; padding-top: 10px; }
+#checks > summary { font-size: 16px; }
+#checks > small { display: block; font-size: 12px; }
+#diagnostics { margin: 8px 0; font-size: 13px; }
+#diagnostics summary { color: var(--muted); }
+#measurements { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 26px; font-size: 13px; margin-top: 12px; font-variant-numeric: tabular-nums; }
+#measurements section { min-width: 0; }
+#measurements section:nth-child(n+3) { grid-column: 1/-1; }
+#measurements section:nth-child(n+3) { border-top: 1px solid #e6e6eb; padding-top: 10px; }
+#measurements h3,.reading { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+#measurements h3 { color: #17171c; font-size: 14px; margin: 0 0 5px; }
+#measurements small { font-size: 12px; color: #585965; font-weight: 400; }
+.reading { line-height: 1.65; }
+.reading b,.px-grid b { color: #17171c; font-weight: 600; }
+.reading.caution b { color: #924706; }
+.px-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; }
+.px-grid div { background: #f5f5f9; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 7px 9px; font-size: 12px; }
+.px-grid b { font-size: 14px; }
+.px-grid div.selected { background: #edeaff; box-shadow: inset 0 0 0 1px #6654dc; }
+#measurements progress { display: block; accent-color: #5943d3; width: 100%; height: 10px; margin: 5px 0; }
+#measurements progress.over { accent-color: #af203f; }
+@media (max-width: 1000px) {
+  .px-grid div { flex-direction: column; padding: 6px 2px; }
+  #measurements { column-gap: 12px; }
+}
+@media (max-width: 470px), (min-width: 761px) and (max-width: 940px) {
+  #measurements { grid-template-columns: 1fr; }
+  .reading { font-size: 14px; }
+}

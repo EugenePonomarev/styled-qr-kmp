@@ -368,7 +368,7 @@
         </p>
       </section>
 
-      <section class="panel preview-panel" aria-label="Live preview">
+      <section class="panel preview-panel" aria-label="Live preview" tabindex="0">
 
         <div class="preview-heading">
           <h2>Live preview</h2>
@@ -401,11 +401,15 @@
         </p>
 
         <details class="scanability" id="checks">
-          <summary>Scanability checks <span id="check-state" data-state="Unavailable">Unavailable</span></summary>
-          <p id="scanability-result" class="scanability-result">Waiting for QR content…</p>
-          <p id="density"></p>
-          <p class="scanability-note">SVG scales freely. For PNG, use a larger size if modules are too small.
-            Always test the exported code at its intended size.</p>
+          <summary>Scanability report <span id="check-state" data-state="Unavailable">Unavailable</span></summary>
+          <div id="measurements"></div>
+          <details id="diagnostics">
+            <summary>Technical details</summary>
+            <p id="scanability-result" class="scanability-result">Waiting for QR content…</p>
+            <p id="density"></p>
+            <p class="scanability-note">SVG scales freely. For PNG, use a larger size if modules are too small.</p>
+          </details>
+          <small>These checks cannot guarantee scanning. Test the export at its intended size.</small>
         </details>
       </section>
     </div>
