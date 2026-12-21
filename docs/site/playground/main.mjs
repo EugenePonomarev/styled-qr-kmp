@@ -1,3 +1,4 @@
+import { createGradientControls } from "./gradient-controls.mjs";
 import { createColorControls } from "./color-controls.mjs";
 import { createFinderControls } from "./finder-controls.mjs";
 import { createModuleControls } from "./module-controls.mjs";
@@ -44,6 +45,7 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   const codePlatformGroup = document.querySelector("#code-platform");
   const codePlatformValue = () => codePlatformGroup.querySelector("input:checked").value;
 
+  const readGradient = createGradientControls(document, updatePreview);
   const readColors = createColorControls(document, updatePreview);
 
   const preview = document.querySelector("#preview");
@@ -77,6 +79,7 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
       errorCorrection: eccValue(),
       ...layers,
       ...modules.read(theme.value, shapeValue(), layers),
+      gradient: readGradient(),
       colors: readColors(theme.value),
       sizePx: size === "" ? null : Number(size),
     });

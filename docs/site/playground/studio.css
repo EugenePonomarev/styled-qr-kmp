@@ -165,6 +165,41 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 #shape [value="circle"] + span::before { border-radius: 50%; }
 #shape [value="diamond"] + span::before { transform: rotate(45deg) scale(.8); }
 .qr-colors { border-top: 1px solid var(--line); padding-top: 12px; container-type: inline-size; }
+#paint-mode { margin-bottom: 10px; }
+#solid-fields.background-only { grid-template-columns: 1fr; margin-top: 14px; }
+#gradient-options .modules-heading { flex-wrap: wrap; margin: 9px 0; }
+#direction-label { color: var(--muted); }
+.gradient-band { background: linear-gradient(90deg, var(--start), var(--end)); height: 30px; border-radius: 8px; margin: 12px 0 18px; }
+.gradient-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.gradient-grid input {
+  display: block; width: 100%; font: 15px Arial, sans-serif; color: var(--ink); margin-top: 6px;
+  border: 1px solid var(--line); border-radius: 9px; padding: 10px 2px; text-align: center;
+}
+.gradient-grid input:invalid { border-color: #ab1935; }
+.qr-colors .gradient-grid button {
+  color: var(--ink); padding: 8px 3px; border: 1px solid var(--line); border-radius: 9px;
+  min-height: 46px; text-decoration: none;
+}
+.qr-colors .gradient-grid button:hover { border-color: var(--accent); text-decoration: none; }
+.qr-colors .gradient-grid button[aria-pressed=true] { background: #f1efff; border-color: var(--accent); color: var(--accent); }
+#directions button { display: flex; align-items: center; justify-content: center; gap: 8px; }
+#directions button::before {
+  content: ""; width: 24px; height: 24px; border-radius: 6px;
+  background: linear-gradient(calc(90deg + var(--angle)), var(--start), var(--end));
+}
+#directions button::after {
+  content: ""; background: currentColor; width: 19px; height: 19px; transform: rotate(var(--angle));
+  clip-path: polygon(0 45%, 77% 45%, 47% 15%, 55% 7%, 98% 50%, 55% 93%, 47% 85%, 77% 55%, 0 55%);
+}
+#gradient-presets button::before {
+  content: ""; display: block; height: 16px; margin: 0 3px 6px; background: var(--paint); border-radius: 5px;
+}
+@container (max-width: 350px) {
+  #directions button { gap: 4px; }
+  #directions button::before { width: 18px; height: 18px; }
+  .gradient-grid { gap: 4px; }
+  #gradient-presets button { font-size: 12px; }
+}
 .qr-colors .module-control { margin-top: 0; }
 .qr-colors .field .modules-heading, .qr-colors label { margin: 0; }
 .qr-colors button:disabled { color: var(--muted); font-weight: 400; opacity: 1; }

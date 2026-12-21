@@ -75,6 +75,17 @@ export function kotlinStyle(config, indent = "") {
     lines.push(`${indent}configuration.quietZoneModules = ${quietZoneModules}`);
   }
 
+  if (config.gradient) {
+    const { startColor, endColor, ...points } = config.gradient;
+    lines.push(
+      `${indent}configuration.foregroundGradient = io.github.eugeneponomarev.styledqr.render.QrGradientConfiguration().apply {`,
+      `${indent}    startColorHex = ${kotlinString(startColor)}`,
+      `${indent}    endColorHex = ${kotlinString(endColor)}`,
+      ...Object.entries(points).map(([key, value]) => `${indent}    ${key} = ${doubleLiteral(value)}`),
+      `${indent}}`,
+    );
+  }
+
   if (config.colors?.foreground != null) {
     lines.push(
       `${indent}configuration.foregroundHex = ${kotlinString(config.colors.foreground)}`,

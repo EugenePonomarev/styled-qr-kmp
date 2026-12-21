@@ -12,13 +12,14 @@ import { initPlayground } from "../../build/docs-site/playground/main.mjs";
 import {
   getStyledQrThemeIds as webThemeIds,
   StyledQrOptions,
+  StyledQrGradientOptions,
   StyledQrExportOptions,
   StyledQrScanabilityOptions,
   analyzeStyledQrScanability,
   renderStyledQrSvg,
 } from "../../build/docs-site/web/styled-qr-kmp-qrcode-web.mjs";
 
-const adapter = createOptionsAdapter({ StyledQrOptions, StyledQrExportOptions, StyledQrScanabilityOptions });
+const adapter = createOptionsAdapter({ StyledQrOptions, StyledQrGradientOptions, StyledQrExportOptions, StyledQrScanabilityOptions });
 const base = { content: "  Привет 🌍\n", themeId: "fintech", errorCorrection: "H" };
 const inherited = createConfig(base);
 assert.equal(inherited.content, base.content);
@@ -26,6 +27,28 @@ assert.equal(adapter.style(inherited).moduleShape, null);
 assert.equal(adapter.style(inherited).foregroundHex, null);
 assert.equal(adapter.scanability(inherited).output, null);
 assert.throws(() => adapter.raster(inherited.output), TypeError);
+
+const gradient = {
+  startColor: "#15329d", endColor: "#a01476", startX: 0, startY: 0.5, endX: 1, endY: 0.5,
+};
+const painted = createConfig({ ...base, gradient, colors: { foreground: "#112244", foregroundAlpha: 0 } });
+assert.ok(Object.isFrozen(painted.gradient));
+assert.equal(adapter.style(painted).foregroundAlpha, null);
+assert.equal(adapter.style(painted).foregroundHex, null);
+assert.equal(withOutput(painted, 512).gradient, painted.gradient);
+assert.equal(adapter.scanability(painted).style.foregroundGradient.startY, 0.5);
+for (const startX of [-1, 1.1, NaN, null, "0"]) {
+  assert.throws(() => createConfig({ ...base, gradient: { ...gradient, startX } }), RangeError);
+}
+for (const platform of ["web", "android", "android-view", "compose", "ios"]) {
+  const code = generateExample(platform, painted).code;
+  assert.match(code, /foregroundGradient/);
+  assert.match(code, /startY = 0.5/);
+  assert.doesNotMatch(code, /foregroundAlpha|foregroundHex/);
+  assert.doesNotMatch(generateExample(platform, inherited).code, /foregroundGradient/);
+}
+const unsafeGradient = createConfig({ ...base, gradient: { ...gradient, endColor: "#ffffff" } });
+assert.equal(renderPreview(unsafeGradient, adapter, renderStyledQrSvg).failed, true);
 
 const finderOverrides = {
   finderOuterShape: "rounded-square", finderCenterShape: "circle",
@@ -429,8 +452,12 @@ function element(initial = {}) {
       toggle() {},
     },
 
+    style: { setProperty() {} },
+    children: [],
+    append(child) { this.children.push(child); },
     addEventListener(name, callback) {
-      listeners.set(name, callback);
+      const previous = listeners.get(name);
+      listeners.set(name, previous ? () => { previous(); callback(); } : callback);
     },
 
     setAttribute(name, value) { this[name] = value; },
@@ -535,7 +562,16 @@ const actions = ["", "256", "512", "1024", "2048"].map(value => element({ value 
 elements.download.querySelectorAll = () => actions;
 
 let forceAnalysisFailure = false;
+for (const id of [
+  "solid-mode", "linear-mode", "paint-mode", "solid-fields", "solid-opacity", "solid-foreground",
+  "gradient-options", "directions", "direction-label", "gradient-presets", "reset-gradient",
+  "reverse-gradient", "swap-stops", "coords-error",
+]) elements[id] = element();
+for (const key of ["start", "end"]) {
+  for (const suffix of ["", "-hex", "-error", "X", "Y"]) elements["gradient-" + key + suffix] = element();
+}
 const testDocument = {
+  createElement: () => element(),
   querySelector(selector) {
     assert.ok(selector.startsWith("#"), `Unexpected selector: ${selector}`);
     const found = elements[selector.slice(1)];
@@ -615,6 +651,24 @@ elements.output.dispatch("change");
 elements.checks.open = false;
 assert.match(elements["generated-code"].textContent, /renderStyledQrSvg/);
 assert.match(elements["scanability-result"].textContent, /Pixels per module: unavailable/);
+
+elements["linear-mode"].checked = true;
+elements["paint-mode"].dispatch("change");
+assert.equal(elements.directions.children.length, 8);
+for (const direction of elements.directions.children) {
+  direction.dispatch("click");
+  assert.match(previewSvg(), /<linearGradient/);
+  assert.match(elements["generated-code"].textContent, /StyledQrGradientOptions/);
+}
+elements["swap-stops"].dispatch("click");
+assert.equal(elements["gradient-start"].value, "#a01476");
+elements["reverse-gradient"].dispatch("click");
+elements["reset-gradient"].dispatch("click");
+assert.equal(elements["gradient-start"].value, "#15329d");
+elements["linear-mode"].checked = false;
+elements["paint-mode"].dispatch("change");
+assert.doesNotMatch(previewSvg(), /<linearGradient/);
+console.log("Gradient directions, stops and solid mode: PASS");
 
 // A diagnostics failure must not break the real preview or download.
 forceAnalysisFailure = true;
@@ -1199,6 +1253,7 @@ assert.ok(
 );
 
 // Type-check all exported enum cases in the existing Swift CI fixture.
+const gradientSwift = generateExample("ios", painted).code;
 const extraSwift = ["match-data-modules", "preserve-all"].map(mode => {
   const config = createConfig({ ...patternInput, functionPatternStyle: mode });
   const code = generateExample("ios", config).code;
@@ -1214,7 +1269,8 @@ await mkdir(swiftFixtureDirectory, { recursive: true });
 
 await writeFile(
   new URL("GeneratedPlayground.swift", swiftFixtureDirectory),
-  [generatedSwift, ...extraSwift].join("\n\n") + "\n",
+  [generatedSwift, ...extraSwift,
+    gradientSwift.slice(gradientSwift.indexOf("@MainActor")).replace("func makeQrImage()", "func makeGradientQrImage()")].join("\n\n") + "\n",
   "utf8",
 );
 

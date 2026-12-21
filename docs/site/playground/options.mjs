@@ -23,11 +23,15 @@ export function styleFields(config) {
 }
 
 // The entry module resolves the Web package path for both local and published builds.
-export function createOptionsAdapter({ StyledQrOptions, StyledQrExportOptions, StyledQrScanabilityOptions }) {
+export function createOptionsAdapter({ StyledQrOptions, StyledQrGradientOptions, StyledQrExportOptions, StyledQrScanabilityOptions }) {
   /** @param {import("./config.mjs").PlaygroundConfig} config */
   function style(config) {
     const options = new StyledQrOptions();
     Object.assign(options, styleFields(config));
+    if (config.gradient) {
+      const { startColor, endColor, ...points } = config.gradient;
+      options.foregroundGradient = Object.assign(new StyledQrGradientOptions(startColor, endColor), points);
+    }
     return options;
   }
 
