@@ -3,7 +3,7 @@ import { createFinderControls } from "./finder-controls.mjs";
 import { createModuleControls } from "./module-controls.mjs";
 import { renderPreview } from "./renderer.mjs";
 import { createExporter, browserDownload } from "./exporter.mjs";
-import { createChecks } from "./scanability.mjs";
+import { createChecks, diagnosticText } from "./scanability.mjs";
 import { createConfig, withOutput } from "./config.mjs";
 import { generateExample } from "./codegen/index.mjs";
 import { createOptionsAdapter } from "./options.mjs";
@@ -101,6 +101,8 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
     highlight?.(generatedCode, platform);
   }
 
+  let previewFailed = false;
+  const checkState = document.querySelector("#check-state");
   const metrics = document.querySelector("#metrics");
   const issues = document.querySelector("#issues");
   const checks = document.querySelector("#checks");
@@ -109,7 +111,12 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   function updateScanability(config) {
     const report = describeChecks(config.output, checks.open);
     metrics.textContent = report.metrics;
-    issues.textContent = report.issues;
+    // Render failures already have a message in the preview status.
+    const state = previewFailed || config.colors?.foregroundAlpha === 0 ? "Error" : report.state;
+    checkState.textContent = state;
+    checkState.setAttribute("data-state", state);
+    issues.setAttribute("data-state", state);
+    issues.textContent = currentSvg ? report.issues : "";
     density.textContent = report.density;
     scanabilityResult.textContent = report.details;
   }
@@ -117,7 +124,7 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   function setStatus({ failed, message }) {
     if (failed) status.classList.add("error");
     else status.classList.remove("error");
-    status.textContent = message;
+    status.textContent = diagnosticText(message);
   }
 
   function updatePreview() {
@@ -130,6 +137,7 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
     updateCodeExample(config);
     const result = renderPreview(config, adapter, web.renderStyledQrSvg);
     currentSvg = result.svg;
+    previewFailed = result.failed;
     download.disabled = !currentSvg || config.colors?.foregroundAlpha === 0;
     preview.hidden = !currentSvg;
     // A rounded preview must never clip the outer modules of a borderless QR.
