@@ -76,6 +76,16 @@ export function createOutput(sizePx) {
   });
 }
 
+function createGradient(gradient) {
+  if (gradient == null) return null;
+  const { startColor, endColor, startX, startY, endX, endY } = gradient;
+  for (const value of [startX, startY, endX, endY]) {
+    if (!Number.isFinite(value) || value < 0 || value > 1) throw new RangeError("Invalid gradient coordinate");
+  }
+  // The Web API validates coincident points and contrast across the full gradient.
+  return Object.freeze({ startColor: hex(startColor), endColor: hex(endColor), startX, startY, endX, endY });
+}
+
 /**
  * @typedef {object} PlaygroundConfig
  * @property {string} content Unmodified payload, including whitespace.
@@ -84,12 +94,14 @@ export function createOutput(sizePx) {
  * @property {ReturnType<typeof createModules>} modules Each null field inherits the theme.
  * @property {ReturnType<typeof createFinders>} finders
  * @property {{foreground: string|null, foregroundAlpha: number|null, background: string|null}|null} colors
+ * @property {ReturnType<typeof createGradient>} gradient
  * @property {ReturnType<typeof createOutput>} output
  */
 
 /** @returns {PlaygroundConfig} */
 export function createConfig(input) {
   const { content, themeId, errorCorrection, colors = null, sizePx = null } = input;
+  const gradient = createGradient(input.gradient);
   if (typeof content !== "string") throw new TypeError("Expected text content.");
   return Object.freeze({
     content,
@@ -97,9 +109,10 @@ export function createConfig(input) {
     errorCorrection: choice("error correction", errorCorrection, corrections),
     modules: createModules(input),
     finders: createFinders(input),
+    gradient,
     colors: colors === null ? null : Object.freeze({
-      foreground: colors.foreground == null ? null : hex(colors.foreground),
-      foregroundAlpha: alpha(colors.foregroundAlpha),
+      foreground: gradient || colors.foreground == null ? null : hex(colors.foreground),
+      foregroundAlpha: gradient ? null : alpha(colors.foregroundAlpha),
       background: colors.background == null ? null : hex(colors.background),
     }),
     output: createOutput(sizePx),

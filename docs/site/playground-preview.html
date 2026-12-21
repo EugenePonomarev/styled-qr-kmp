@@ -225,8 +225,62 @@
             <h2 id="colors-title">QR colors</h2>
             <button type="button" id="reset-colors">Reset colors</button>
           </div>
-          <div class="field-row">
-            <div class="field">
+          <fieldset class="choices" id="paint-mode" aria-label="Foreground fill">
+            <label><input id="solid-mode" type="radio" name="paint" checked><span>Solid</span></label>
+            <label><input id="linear-mode" type="radio" name="paint"><span>Linear gradient</span></label>
+          </fieldset>
+          <div id="gradient-options" hidden>
+            <div class="modules-heading">
+              <b>Color stops</b>
+              <button type="button" id="swap-stops">Swap colors</button>
+            </div>
+            <div class="field-row">
+              <div>
+                <label for="gradient-start">Start</label>
+                <div class="color-pair">
+                  <input type="color" id="gradient-start" value="#15329d">
+                  <input id="gradient-start-hex" value="#15329D" maxlength="7" spellcheck="false"
+                         aria-label="Gradient start HEX" aria-describedby="gradient-start-error">
+                </div>
+                <p class="module-error" id="gradient-start-error" hidden role="status">Enter six hex digits. The last valid color is still in use.</p>
+              </div>
+              <div>
+                <label for="gradient-end">End</label>
+                <div class="color-pair">
+                  <input type="color" id="gradient-end" value="#a01476">
+                  <input id="gradient-end-hex" value="#A01476" maxlength="7" spellcheck="false"
+                         aria-label="Gradient end HEX" aria-describedby="gradient-end-error">
+                </div>
+                <p class="module-error" id="gradient-end-error" hidden role="status">Enter six hex digits. The last valid color is still in use.</p>
+              </div>
+            </div>
+            <div class="gradient-band"></div>
+            <div class="modules-heading"><b>Direction</b><small id="direction-label"></small></div>
+            <div id="directions" class="gradient-grid" role="group" aria-label="Gradient direction"></div>
+            <div class="modules-heading">
+              <b>Coordinates (%)</b>
+              <button type="button" id="reverse-gradient">Reverse direction</button>
+            </div>
+            <div class="gradient-grid">
+              <label>Start X<input id="gradient-startX" type="number" min="0" max="100" step="any"
+                       value="0" required aria-describedby="coords-error"></label>
+              <label>Start Y<input id="gradient-startY" type="number" min="0" max="100" step="any"
+                       value="0" required aria-describedby="coords-error"></label>
+              <label>End X<input id="gradient-endX" type="number" min="0" max="100" step="any"
+                       value="100" required aria-describedby="coords-error"></label>
+              <label>End Y<input id="gradient-endY" type="number" min="0" max="100" step="any"
+                       value="100" required aria-describedby="coords-error"></label>
+            </div>
+            <p class="module-error" role="status" id="coords-error" hidden>Enter a value from 0 to 100. The last valid coordinate is still in use.</p>
+            <p class="shape-hint">The matrix starts at the top left, excluding the quiet zone. Choose two different points.</p>
+            <div class="modules-heading">
+              <b>Presets</b>
+              <button type="button" id="reset-gradient">Reset gradient</button>
+            </div>
+            <div id="gradient-presets" class="gradient-grid" role="group" aria-label="Gradient colors"></div>
+          </div>
+          <div class="field-row" id="solid-fields">
+            <div class="field" id="solid-foreground">
               <div class="modules-heading">
                 <label for="foreground">Foreground</label>
                 <button type="button" id="foreground-reset" aria-label="Use theme foreground" disabled>Theme</button>
@@ -251,7 +305,7 @@
               <p id="background-error" class="module-error" role="status" hidden>Enter six hex digits. The last valid color is still in use.</p>
             </div>
           </div>
-          <div class="module-control">
+          <div class="module-control" id="solid-opacity">
             <div class="modules-heading">
               <label for="foreground-opacity">Foreground opacity (%)</label>
               <button type="button" id="foreground-opacity-reset">Use theme</button>

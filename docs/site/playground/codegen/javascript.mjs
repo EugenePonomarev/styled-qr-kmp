@@ -2,9 +2,19 @@ import { styleFields } from "../options.mjs";
 
 export function makeWebCode(config) {
   const png = config.output.format === "png";
+  const gradient = [];
+  if (config.gradient) {
+    const { startColor, endColor, ...points } = config.gradient;
+    gradient.push(
+      `const gradient = new StyledQrGradientOptions("${startColor}", "${endColor}");`,
+      ...Object.entries(points).map(([key, value]) => `gradient.${key} = ${value};`),
+      "options.foregroundGradient = gradient;",
+    );
+  }
   const lines = [
     'import {',
     '  StyledQrOptions,',
+    ...(config.gradient ? ['  StyledQrGradientOptions,'] : []),
     ...(png
       ? ['  StyledQrExportOptions,', '  renderStyledQrPng,']
       : ['  renderStyledQrSvg,']),
@@ -14,6 +24,7 @@ export function makeWebCode(config) {
     'const options = new StyledQrOptions();',
     ...Object.entries(styleFields(config)).map(([key, value]) =>
       `options.${key} = ${JSON.stringify(value)};`),
+    ...gradient,
   ];
 
   lines.push(

@@ -75,6 +75,17 @@ export function makeSwiftCode(config) {
     lines.push(`    options.quietZoneModules = ${quietZoneModules}`);
   }
 
+  if (config.gradient) {
+    const { startColor, endColor, ...points } = config.gradient;
+    lines.push(
+      "    let gradient = QrGradientConfiguration()",
+      `    gradient.startColorHex = ${swiftString(startColor)}`,
+      `    gradient.endColorHex = ${swiftString(endColor)}`,
+      ...Object.entries(points).map(([key, value]) => `    gradient.${key} = ${value}`),
+      "    options.foregroundGradient = gradient",
+    );
+  }
+
   if (config.colors?.foreground != null) {
     lines.push(
       `    options.foregroundHex = ${swiftString(config.colors.foreground)}`,

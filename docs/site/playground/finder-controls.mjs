@@ -56,7 +56,7 @@ export function createFinderControls(document, refresh, adapter, renderSvg) {
         if (document.activeElement !== hex) syncColor();
         const { outer, center } = config.finders;
         const key = JSON.stringify([
-          config.themeId, config.colors, manualRadius,
+          config.themeId, config.colors, config.gradient, manualRadius,
           outer.colorHex, center.colorHex, otherShape,
         ]);
         if (previous === key) return;
