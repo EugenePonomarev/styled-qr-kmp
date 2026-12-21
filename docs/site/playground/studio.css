@@ -95,8 +95,8 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .modules { border-block: 1px solid var(--line); padding: 12px 0 16px; container-type: inline-size; }
 .modules-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
 .modules-heading h2 { font-size: 23px; letter-spacing: -.04em; }
-#reset-modules, #reset-finders { border: 0; padding: 11px 2px; font-size: 13px; color: var(--accent); }
-#reset-modules:hover, #reset-finders:hover { text-decoration: underline; }
+#reset-modules, #reset-finders, .qr-colors button { border: 0; padding: 11px 2px; font-size: 13px; color: var(--accent); }
+#reset-modules:hover, #reset-finders:hover, .qr-colors button:enabled:hover { text-decoration: underline; }
 .shape-hint { margin-top: 8px; font-size: 13px; color: var(--muted); }
 .module-control { margin-top: 16px; }
 .module-control .modules-heading { margin: 0; }
@@ -164,6 +164,13 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 }
 #shape [value="circle"] + span::before { border-radius: 50%; }
 #shape [value="diamond"] + span::before { transform: rotate(45deg) scale(.8); }
+.qr-colors { border-top: 1px solid var(--line); padding-top: 12px; container-type: inline-size; }
+.qr-colors .module-control { margin-top: 0; }
+.qr-colors .field .modules-heading, .qr-colors label { margin: 0; }
+.qr-colors button:disabled { color: var(--muted); font-weight: 400; opacity: 1; }
+@container (max-width: 395px) {
+  .qr-colors .field-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
 .color-pair { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 6px; }
 .color-pair input { background: transparent; border: 0; font: 15px monospace; min-width: 0; width: 100%; color: inherit; }
 .color-pair input[type=color] { width: 44px; flex: none; min-height: 36px; padding: 0 6px; }

@@ -21,7 +21,7 @@ export function finderGeometry(themeId, outer, center) {
   };
 }
 
-function percentControl(document, id, refresh) {
+export function percentControl(document, id, refresh) {
   const slider = document.querySelector("#" + id);
   const number = document.querySelector("#" + id + "-number");
   const reset = document.querySelector("#" + id + "-reset");
@@ -72,6 +72,7 @@ function percentControl(document, id, refresh) {
   return {
     show,
     clear() { override = null; },
+    percent() { return override; },
     fraction() { return override === null ? null : override / 100; },
   };
 }

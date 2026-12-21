@@ -220,30 +220,50 @@
           <label><input type="radio" name="ecc" value="H" checked><span>H</span></label>
         </fieldset>
         </div>
-        <div class="field">
-          <label>
-            <input id="custom-colors" type="checkbox">
-            Override theme colors
-          </label>
-        </div>
-
-        <div class="field-row">
-          <div class="field">
-            <label for="foreground">Foreground</label>
-            <div class="color-pair">
-              <input id="foreground" type="color" value="#0b3a82" disabled>
-              <input id="foreground-hex" aria-label="Foreground HEX" value="#0B3A82" maxlength="7" spellcheck="false" disabled>
+        <section class="qr-colors" aria-labelledby="colors-title">
+          <div class="modules-heading">
+            <h2 id="colors-title">QR colors</h2>
+            <button type="button" id="reset-colors">Reset colors</button>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <div class="modules-heading">
+                <label for="foreground">Foreground</label>
+                <button type="button" id="foreground-reset" aria-label="Use theme foreground" disabled>Theme</button>
+              </div>
+              <div class="color-pair">
+                <input id="foreground" type="color" value="#0b3a82">
+                <input id="foreground-hex" aria-label="Foreground HEX" value="#0B3A82" maxlength="7"
+                       spellcheck="false" aria-describedby="foreground-error">
+              </div>
+              <p id="foreground-error" class="module-error" role="status" hidden>Enter six hex digits. The last valid color is still in use.</p>
+            </div>
+            <div class="field">
+              <div class="modules-heading">
+                <label for="background">Background</label>
+                <button type="button" id="background-reset" aria-label="Use theme background" disabled>Theme</button>
+              </div>
+              <div class="color-pair">
+                <input id="background" type="color" value="#ffffff">
+                <input id="background-hex" aria-label="Background HEX" value="#FFFFFF" maxlength="7"
+                       spellcheck="false" aria-describedby="background-error">
+              </div>
+              <p id="background-error" class="module-error" role="status" hidden>Enter six hex digits. The last valid color is still in use.</p>
             </div>
           </div>
-
-          <div class="field">
-            <label for="background">Background</label>
-            <div class="color-pair">
-              <input id="background" type="color" value="#ffffff" disabled>
-              <input id="background-hex" aria-label="Background HEX" value="#FFFFFF" maxlength="7" spellcheck="false" disabled>
+          <div class="module-control">
+            <div class="modules-heading">
+              <label for="foreground-opacity">Foreground opacity (%)</label>
+              <button type="button" id="foreground-opacity-reset">Use theme</button>
             </div>
+            <div class="module-inputs">
+              <input type="range" id="foreground-opacity" min="0" max="100" step="1" value="100">
+              <input type="number" id="foreground-opacity-number" min="0" max="100" step="1" value="100"
+                     required aria-label="Foreground opacity in percent" aria-describedby="foreground-opacity-error">
+            </div>
+            <p id="foreground-opacity-error" class="module-error" role="status" hidden>Enter a whole number from 0 to 100. The last valid opacity is still in use.</p>
           </div>
-        </div>
+        </section>
         <p class="note">
           The preview and downloads are generated in your browser.
           Test the final image with the scanners and devices you intend to use.

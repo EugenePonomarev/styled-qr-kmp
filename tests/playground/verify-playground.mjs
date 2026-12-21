@@ -200,6 +200,33 @@ for (const themeId of ["fintech", "coffee"]) {
 }
 console.log("Module overrides, theme inheritance and Web rendering: PASS");
 
+for (const key of ["foreground", "background"]) {
+  const other = key === "foreground" ? "background" : "foreground";
+  const single = createConfig({ ...base, colors: { [key]: "#445566" } });
+  assert.equal(adapter.style(single)[key + "Hex"], "#445566");
+  assert.equal(adapter.style(single)[other + "Hex"], null);
+  for (const platform of ["android", "android-view", "compose", "ios", "web"]) {
+    const code = generateExample(platform, single).code;
+    assert.ok(code.includes(key + 'Hex = "#445566"'), platform);
+    assert.ok(!code.includes(other + "Hex"), platform);
+  }
+}
+
+for (const foregroundAlpha of [-1, 256, 0.5, NaN, "127"]) {
+  assert.throws(() => createConfig({ ...base, colors: { foregroundAlpha } }), RangeError);
+}
+for (const foregroundAlpha of [0, 1, 128, 255]) {
+  const config = createConfig({ ...base, colors: { foregroundAlpha } });
+  assert.equal(adapter.style(config).foregroundAlpha, foregroundAlpha);
+  assert.equal(adapter.scanability(withOutput(config, 512)).style.foregroundAlpha, foregroundAlpha);
+  for (const platform of ["android", "android-view", "compose", "ios", "web"]) {
+    const code = generateExample(platform, config).code;
+    assert.ok(code.includes("foregroundAlpha = " + foregroundAlpha), platform);
+    assert.doesNotMatch(code, /foregroundHex|backgroundHex/);
+    assert.doesNotMatch(generateExample(platform, inherited).code, /foregroundAlpha/);
+  }
+}
+
 const colors = { foreground: "#103456", background: "#ffffff" };
 const styled = createConfig({ ...base, colors, shape: "circle" });
 
@@ -424,9 +451,15 @@ const elements = {
   "zone-warning": element(),
   ecc: element({ value: "H" }),
   "code-platform": element({ value: "web" }),
-  "custom-colors": element(),
-  foreground: element({ value: "#0b3a82", disabled: true }),
-  background: element({ value: "#ffffff", disabled: true }),
+  "reset-colors": element(),
+  "foreground-reset": element(),
+  "foreground-error": element(),
+  "foreground-hex": element(),
+  "background-reset": element(),
+  "background-error": element(),
+  "background-hex": element(),
+  foreground: element({ value: "#0b3a82" }),
+  background: element({ value: "#ffffff" }),
   preview: element({ hidden: true }),
   status: element(),
   "scanability-result": element(),
@@ -443,7 +476,7 @@ const elements = {
   "copy-status": element(),
 };
 
-for (const id of ["module-scale", "corner-radius"]) {
+for (const id of ["module-scale", "corner-radius", "foreground-opacity"]) {
   for (const suffix of ["", "-number", "-reset", "-error"]) elements[id + suffix] = element();
 }
 
@@ -503,10 +536,8 @@ function expectedSvg() {
     options.moduleShape = elements.shape.value;
   }
 
-  if (elements["custom-colors"].checked) {
-    options.foregroundHex = elements.foreground.value;
-    options.backgroundHex = elements.background.value;
-  }
+  if (!elements["foreground-reset"].disabled) options.foregroundHex = elements.foreground.value;
+  if (!elements["background-reset"].disabled) options.backgroundHex = elements.background.value;
 
   const result = renderStyledQrSvg(elements.content.value, options);
 
@@ -576,6 +607,9 @@ for (const themeId of webThemeIds()) {
   explicit.roundedModuleRadiusFraction = Number(elements["corner-radius"].value) / 100;
   const expected = renderStyledQrSvg(initialContent, explicit).svg;
   assert.ok(expected && expected === previewSvg(), themeId);
+  explicit.foregroundHex = elements.foreground.value;
+  explicit.backgroundHex = elements.background.value;
+  assert.equal(renderStyledQrSvg(initialContent, explicit).svg, expected, themeId + " palette");
   explicit.moduleShape = "rounded-square";
   const rounded = renderStyledQrSvg(initialContent, explicit).svg === expected;
   assert.equal(elements["radius-group"].hidden, !rounded, themeId);
@@ -720,6 +754,27 @@ for (const shape of ["square", "rounded-square", "circle", "diamond", ""]) {
 }
 console.log("Module shape choices and Auto: PASS");
 
+const opacity = elements["foreground-opacity"];
+for (const [percent, alpha] of [[0, 0], [1, 3], [50, 128], [90, 230], [100, 255]]) {
+  opacity.value = String(percent);
+  opacity.dispatch("input");
+  assert.equal(elements.download.disabled, percent === 0);
+  const options = new StyledQrOptions();
+  options.themeId = elements.theme.value;
+  options.errorCorrection = elements.ecc.value;
+  options.foregroundAlpha = alpha;
+  assert.equal(previewSvg(), renderStyledQrSvg(initialContent, options).svg);
+  assert.ok(elements["generated-code"].textContent.includes("foregroundAlpha = " + alpha + ";"));
+}
+elements["foreground-opacity-reset"].dispatch("click");
+assert.doesNotMatch(elements["generated-code"].textContent, /foregroundAlpha/);
+opacity.value = "50";
+opacity.dispatch("input");
+elements["reset-colors"].dispatch("click");
+assert.equal(opacity.value, "100");
+assert.doesNotMatch(elements["generated-code"].textContent, /foregroundAlpha/);
+console.log("Foreground opacity and export guard: PASS");
+
 // Theme, shape, ECC and custom colors must affect the real preview.
 elements.theme.value = "aurora";
 elements.theme.dispatch("change");
@@ -730,8 +785,33 @@ elements.shape.dispatch("change");
 elements.ecc.value = "Q";
 elements.ecc.dispatch("change");
 
-elements["custom-colors"].checked = true;
-elements["custom-colors"].dispatch("change");
+elements["foreground-hex"].value = "112244";
+elements["foreground-hex"].dispatch("input");
+assert.equal(elements.foreground.value, "#112244");
+elements.theme.value = "coffee";
+elements.theme.dispatch("change");
+assert.equal(elements.foreground.value, "#112244");
+assert.equal(elements.background.value, "#fff8ee");
+assert.equal(previewSvg(), expectedSvg());
+const validPreview = previewSvg();
+elements["foreground-hex"].value = "12X";
+elements["foreground-hex"].dispatch("input");
+assert.equal(elements["foreground-error"].hidden, false);
+assert.equal(previewSvg(), validPreview);
+elements["foreground-hex"].dispatch("blur");
+assert.equal(elements["foreground-hex"].value, "#112244");
+elements.background.value = "#fffdee";
+elements.background.dispatch("input");
+elements["foreground-reset"].dispatch("click");
+assert.equal(elements.foreground.value, "#4e2d20");
+assert.equal(elements.background.value, "#fffdee");
+elements["reset-colors"].dispatch("click");
+assert.equal(elements.background.value, "#fff8ee");
+assert.equal(elements.shape.value, "circle");
+assert.doesNotMatch(elements["generated-code"].textContent, /foregroundHex|backgroundHex/);
+elements.theme.value = "aurora";
+elements.theme.dispatch("change");
+console.log("Independent theme colors, validation and resets: PASS");
 
 elements.foreground.value = "#123456";
 elements.foreground.dispatch("input");
@@ -850,6 +930,8 @@ if (process.argv.includes("--emit-kotlin")) {
   elements.content.value = 'Привет, $QR "example" \\path\n😀';
   elements.theme.value = "aurora";
   elements.shape.value = "rounded-square";
+  opacity.value = "90";
+  opacity.dispatch("input");
   frame.value = finderOverrides.finderOuterShape;
   center.value = finderOverrides.finderCenterShape;
   elements["finder-outer-custom"].checked = true;
@@ -865,9 +947,10 @@ if (process.argv.includes("--emit-kotlin")) {
   elements.zone.dispatch("change");
   elements.ecc.value = "Q";
 
-  elements["custom-colors"].checked = true;
   elements.foreground.value = "#123456";
+  elements.foreground.dispatch("input");
   elements.background.value = "#ffffff";
+  elements.background.dispatch("input");
 
   elements["code-platform"].value = "android";
   elements.content.dispatch("input");
@@ -913,6 +996,7 @@ if (process.argv.includes("--emit-kotlin")) {
     indentedBody,
     "",
     "        kotlin.test.assertEquals(QrFunctionPatternStyle.PreserveFindersAndAlignment, style.functionPatternStyle)",
+    "        kotlin.test.assertEquals(230, style.foreground.alpha)",
     "        val finders = style.finderPatternAppearance",
     "        kotlin.test.assertEquals(QrFinderPatternLayerShape.RoundedSquare, finders.outerShape)",
     "        kotlin.test.assertEquals(QrFinderPatternLayerShape.Circle, finders.centerShape)",

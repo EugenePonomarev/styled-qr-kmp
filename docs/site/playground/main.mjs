@@ -1,3 +1,4 @@
+import { createColorControls } from "./color-controls.mjs";
 import { createFinderControls } from "./finder-controls.mjs";
 import { createModuleControls } from "./module-controls.mjs";
 import { renderPreview } from "./renderer.mjs";
@@ -43,9 +44,7 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   const codePlatformGroup = document.querySelector("#code-platform");
   const codePlatformValue = () => codePlatformGroup.querySelector("input:checked").value;
 
-  const customColors = document.querySelector("#custom-colors");
-  const foreground = document.querySelector("#foreground");
-  const background = document.querySelector("#background");
+  const readColors = createColorControls(document, updatePreview);
 
   const preview = document.querySelector("#preview");
   const status = document.querySelector("#status");
@@ -78,9 +77,7 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
       errorCorrection: eccValue(),
       ...layers,
       ...modules.read(theme.value, shapeValue(), layers),
-      colors: customColors.checked
-        ? { foreground: foreground.value, background: background.value }
-        : null,
+      colors: readColors(theme.value),
       sizePx: size === "" ? null : Number(size),
     });
   }
@@ -129,19 +126,21 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
     const config = readConfig();
     currentConfig = config;
     finders.sync(config, modules.manualRadius());
-    foreground.disabled = config.colors === null;
-    background.disabled = config.colors === null;
 
     updateCodeExample(config);
     const result = renderPreview(config, adapter, web.renderStyledQrSvg);
     currentSvg = result.svg;
-    download.disabled = !currentSvg;
+    download.disabled = !currentSvg || config.colors?.foregroundAlpha === 0;
     preview.hidden = !currentSvg;
     // A rounded preview must never clip the outer modules of a borderless QR.
     preview.classList.toggle("tight-zone", (config.modules.quietZoneModules ?? 4) < 4);
     if (currentSvg) preview.src = result.src;
     else preview.removeAttribute("src");
-    setStatus(result);
+    if (currentSvg && config.colors?.foregroundAlpha === 0) {
+      setStatus({ failed: true, message: "Data modules are invisible. Increase foreground opacity to download." });
+    } else {
+      setStatus(result);
+    }
 
     describeChecks = createChecks(config, adapter, analyze);
     updateScanability(config);
@@ -198,9 +197,6 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   eccGroup.addEventListener("change", updatePreview);
   codePlatformGroup.addEventListener("change", () => updateCodeExample(currentConfig));
 
-  customColors.addEventListener("change", updatePreview);
-  foreground.addEventListener("input", updatePreview);
-  background.addEventListener("input", updatePreview);
 
   outputGroup.addEventListener("change", () => {
     selectOutput(outputValue());
@@ -231,28 +227,6 @@ export function initStudioControls(document) {
     autoShape.dispatchEvent(new Event("change", { bubbles: true }));
   });
 
-  const override = document.getElementById("custom-colors");
-  for (const id of ["foreground", "background"]) {
-    const picker = document.getElementById(id);
-    const hex = document.getElementById(id + "-hex");
-    function sync() {
-      hex.disabled = !override.checked;
-      hex.value = picker.value.toUpperCase();
-      hex.removeAttribute("aria-invalid");
-    }
-    picker.addEventListener("input", sync);
-    override.addEventListener("change", sync);
-    hex.addEventListener("input", () => {
-      if (!/^#?[a-f0-9]{6}$/i.test(hex.value)) {
-        hex.setAttribute("aria-invalid", "true");
-        return;
-      }
-      picker.value = "#" + hex.value.slice(-6);
-      picker.dispatchEvent(new Event("input"));
-    });
-    hex.addEventListener("blur", sync);
-    sync();
-  }
   const theme = document.getElementById("theme");
   const presets = document.getElementById("presets");
   const assets = new URL(document.body.dataset.gallery, document.baseURI);
@@ -288,7 +262,6 @@ export function initStudioControls(document) {
       if (input.type === "checkbox" || input.type === "radio") input.checked = input.defaultChecked;
       else input.value = input.defaultValue;
     }
-    override.dispatchEvent(new Event("change"));
-    syncPresets();
+    theme.dispatchEvent(new Event("change"));
   });
 }

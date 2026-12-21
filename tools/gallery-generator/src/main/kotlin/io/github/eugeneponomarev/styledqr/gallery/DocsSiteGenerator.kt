@@ -20,6 +20,7 @@ internal val playgroundAssets = listOf(
     "playground/config.mjs",
     "playground/module-controls.mjs",
     "playground/finder-controls.mjs",
+    "playground/color-controls.mjs",
     "playground/options.mjs",
     "playground/codegen/android-view.mjs",
     "playground/codegen/compose.mjs",
