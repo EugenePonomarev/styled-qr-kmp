@@ -10,6 +10,17 @@ const themes = {
   cyber: { shape: "diamond", scale: 82 },
 };
 
+// The Web renderer shares a radius across rounded data and finder shapes.
+export function finderGeometry(themeId, outer, center) {
+  const inherited = themeId === "coffee" ? "rounded-square" : themeId === "neon" ? "diamond" : null;
+  const frame = outer || inherited;
+  const dot = center || inherited;
+  return {
+    rounded: frame === "rounded-square" || dot === "rounded-square",
+    diamondFrame: frame === "diamond" && dot === "rounded-square",
+  };
+}
+
 function percentControl(document, id, refresh) {
   const slider = document.querySelector("#" + id);
   const number = document.querySelector("#" + id + "-number");
@@ -18,7 +29,9 @@ function percentControl(document, id, refresh) {
   let override = null;
   let inherited;
 
-  function show(value) {
+  let source;
+  function show(value, label = "Theme") {
+    source = label;
     inherited = value;
     const percent = override ?? inherited;
     slider.value = String(percent);
@@ -29,7 +42,8 @@ function percentControl(document, id, refresh) {
       error.hidden = true;
     }
     reset.disabled = override === null;
-    reset.textContent = (reset.disabled ? "Theme · " : "Use theme · ") + inherited + "%";
+    reset.textContent = (reset.disabled ? label : "Use " + label.toLowerCase()) + " · " + inherited + "%";
+    reset.setAttribute("aria-label", reset.textContent + " for " + id.replace("-", " "));
   }
 
   slider.addEventListener("input", () => {
@@ -47,7 +61,7 @@ function percentControl(document, id, refresh) {
     override = number.valueAsNumber;
     refresh();
   });
-  number.addEventListener("blur", () => show(inherited));
+  number.addEventListener("blur", () => show(inherited, source));
   number.addEventListener("keydown", event => {
     if (event.key === "Enter") number.blur();
   });
@@ -137,13 +151,15 @@ export function createModuleControls(document, refresh) {
   document.querySelector("#reset").addEventListener("click", clear);
   document.querySelector("#reset-modules").addEventListener("click", clear);
 
-  return function readModules(themeId, shape) {
+  function readModules(themeId, shape, finders) {
     const theme = themes[themeId];
     const effectiveShape = shape || theme.shape;
     diamondTip.hidden = effectiveShape !== "diamond";
     scale.show(theme.scale);
-    radius.show(22);
-    radiusGroup.hidden = effectiveShape !== "rounded-square";
+    const geometry = finderGeometry(themeId, finders.finderOuterShape, finders.finderCenterShape);
+    if (geometry.diamondFrame) radius.show(35, "Recommended");
+    else radius.show(22);
+    radiusGroup.hidden = effectiveShape !== "rounded-square" && !geometry.rounded;
     const pattern = patterns.querySelector("input:checked").value;
     const hint = descriptions[pattern] + " Corner markers are styled separately.";
     if (help.textContent !== hint) help.textContent = hint;
@@ -152,7 +168,9 @@ export function createModuleControls(document, refresh) {
       functionPatternStyle: pattern || null,
       moduleScale: scale.fraction(),
       quietZoneModules: zone.read(),
-      roundedModuleRadiusFraction: effectiveShape === "rounded-square" ? radius.fraction() : null,
+      roundedModuleRadiusFraction: radiusGroup.hidden ? null
+        : radius.fraction() ?? (geometry.diamondFrame ? 0.35 : null),
     };
-  };
+  }
+  return { read: readModules, manualRadius: radius.fraction };
 }

@@ -3,6 +3,7 @@
  */
 export function styleFields(config) {
   const { shape, functionPatternStyle, moduleScale, roundedModuleRadiusFraction, quietZoneModules } = config.modules;
+  const { outer, center } = config.finders;
   return {
     themeId: config.themeId,
     errorCorrection: config.errorCorrection,
@@ -11,6 +12,10 @@ export function styleFields(config) {
     ...(moduleScale === null ? {} : { moduleScale }),
     ...(roundedModuleRadiusFraction === null ? {} : { roundedModuleRadiusFraction }),
     ...(quietZoneModules === null ? {} : { quietZoneModules }),
+    ...(outer.shape === null ? {} : { finderOuterShape: outer.shape }),
+    ...(center.shape === null ? {} : { finderCenterShape: center.shape }),
+    ...(outer.colorHex === null ? {} : { finderOuterColorHex: outer.colorHex }),
+    ...(center.colorHex === null ? {} : { finderCenterColorHex: center.colorHex }),
     ...(config.colors === null ? {} : {
       foregroundHex: config.colors.foreground,
       backgroundHex: config.colors.background,

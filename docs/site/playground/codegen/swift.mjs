@@ -55,6 +55,15 @@ export function makeSwiftCode(config) {
     lines.push(`    options.functionPatternStyle = .${name}`);
   }
 
+  for (const [name, layer] of [["Outer", config.finders.outer], ["Center", config.finders.center]]) {
+    if (layer.shape !== null) {
+      lines.push(`    options.finder${name}Shape = .${swiftShapes[layer.shape]}`);
+    }
+    if (layer.colorHex !== null) {
+      lines.push(`    options.finder${name}ColorHex = ${swiftString(layer.colorHex)}`);
+    }
+  }
+
   const { moduleScale, roundedModuleRadiusFraction, quietZoneModules } = config.modules;
   if (moduleScale !== null) {
     lines.push(`    options.moduleScale = ${moduleScale}`);

@@ -17,13 +17,19 @@ function selectedThemeName(config) {
   }[config.themeId];
 }
 
-function selectedKotlinShape(config) {
+function kotlinShape(shape) {
   return {
     square: "Square",
     "rounded-square": "RoundedSquare",
     circle: "Circle",
     diamond: "Diamond",
-  }[config.modules.shape];
+  }[shape];
+}
+
+export function finderImports({ finders }) {
+  return finders.outer.shape || finders.center.shape
+    ? ["import io.github.eugeneponomarev.styledqr.render.QrFinderPatternLayerShape"]
+    : [];
 }
 
 export function kotlinStyle(config, indent = "") {
@@ -36,7 +42,7 @@ export function kotlinStyle(config, indent = "") {
   if (config.modules.shape !== null) {
     lines.push(
       `${indent}configuration.moduleShape = ` +
-        `QrModuleShape.${selectedKotlinShape(config)}`,
+        `QrModuleShape.${kotlinShape(config.modules.shape)}`,
     );
   }
 
@@ -47,6 +53,15 @@ export function kotlinStyle(config, indent = "") {
       "preserve-all": "PreserveAll",
     }[config.modules.functionPatternStyle];
     lines.push(`${indent}configuration.functionPatternStyle = QrFunctionPatternStyle.${name}`);
+  }
+
+  for (const [name, layer] of [["Outer", config.finders.outer], ["Center", config.finders.center]]) {
+    if (layer.shape !== null) {
+      lines.push(`${indent}configuration.finder${name}Shape = QrFinderPatternLayerShape.${kotlinShape(layer.shape)}`);
+    }
+    if (layer.colorHex !== null) {
+      lines.push(`${indent}configuration.finder${name}ColorHex = ${kotlinString(layer.colorHex)}`);
+    }
   }
 
   const { moduleScale, roundedModuleRadiusFraction, quietZoneModules } = config.modules;

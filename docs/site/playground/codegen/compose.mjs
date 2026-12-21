@@ -1,5 +1,5 @@
 import { kotlinString } from "./escaping.mjs";
-import { kotlinStyle } from "./kotlin-style.mjs";
+import { finderImports, kotlinStyle } from "./kotlin-style.mjs";
 
 export function makeComposeCode(config) {
   return [
@@ -9,6 +9,7 @@ export function makeComposeCode(config) {
     "import androidx.compose.ui.unit.dp",
     "import io.github.eugeneponomarev.styledqr.compose.StyledQrCode",
     "import io.github.eugeneponomarev.styledqr.core.QrErrorCorrectionLevel",
+    ...finderImports(config),
     ...(config.modules.functionPatternStyle === null ? [] : [
       "import io.github.eugeneponomarev.styledqr.render.QrFunctionPatternStyle",
     ]),

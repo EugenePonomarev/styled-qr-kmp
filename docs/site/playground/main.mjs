@@ -1,3 +1,4 @@
+import { createFinderControls } from "./finder-controls.mjs";
 import { createModuleControls } from "./module-controls.mjs";
 import { renderPreview } from "./renderer.mjs";
 import { createExporter, browserDownload } from "./exporter.mjs";
@@ -8,6 +9,29 @@ import { createOptionsAdapter } from "./options.mjs";
 import * as web from "../../../qrcode-web/build/packages/js/styled-qr-kmp-qrcode-web.mjs";
 
 const adapter = createOptionsAdapter(web);
+
+// Keep the visible example, selection and keyboard focus untouched.
+async function copyPlainText(document, text, isCurrent) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (error) {
+    if (!isCurrent() || typeof document.execCommand !== "function") throw error;
+    // Older browsers can supply plain text directly during the copy event.
+    let handled = false;
+    function onCopy(event) {
+      if (!event.clipboardData) return;
+      event.clipboardData.setData("text/plain", text);
+      event.preventDefault();
+      handled = true;
+    }
+    document.addEventListener("copy", onCopy, { once: true });
+    try {
+      if (!document.execCommand("copy") || !handled) throw error;
+    } finally {
+      document.removeEventListener("copy", onCopy);
+    }
+  }
+}
 
 export function initPlayground(document, analyze = web.analyzeStyledQrScanability) {
   const content = document.querySelector("#content");
@@ -41,15 +65,19 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   let describeChecks;
   let currentConfig;
 
-  const readModules = createModuleControls(document, updatePreview);
+  const modules = createModuleControls(document, updatePreview);
+
+  const finders = createFinderControls(document, updatePreview, adapter, web.renderStyledQrSvg);
 
   function readConfig() {
     const size = outputValue();
+    const layers = finders.read();
     return createConfig({
       content: content.value,
       themeId: theme.value,
       errorCorrection: eccValue(),
-      ...readModules(theme.value, shapeValue()),
+      ...layers,
+      ...modules.read(theme.value, shapeValue(), layers),
       colors: customColors.checked
         ? { foreground: foreground.value, background: background.value }
         : null,
@@ -100,6 +128,7 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
     download.removeAttribute("aria-busy");
     const config = readConfig();
     currentConfig = config;
+    finders.sync(config, modules.manualRadius());
     foreground.disabled = config.colors === null;
     background.disabled = config.colors === null;
 
@@ -147,7 +176,7 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
     const request = ++copyRevision;
     clearTimeout(copyTimer);
     try {
-      await navigator.clipboard.writeText(generatedCode.textContent);
+      await copyPlainText(document, generatedCode.textContent, () => request === copyRevision);
       if (request !== copyRevision) return;
       copyCode.textContent = "Copied";
       copyStatus.textContent = "Code copied.";
