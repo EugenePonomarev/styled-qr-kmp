@@ -142,7 +142,7 @@ export function makeSwiftCode(config, { swiftUI = false } = {}) {
       "        if let image = result.image {",
       "            Image(uiImage: image)",
       "                .interpolation(.none)",
-      '                .accessibilityLabel("QR code")',
+      '                .accessibility(label: Text("QR code"))',
       "        } else if let error = result.error {",
       "            Text(verbatim: error.message)",
       "        } else {",
