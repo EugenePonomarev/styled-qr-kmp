@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { parseSettings, portable, readHash, styleHash, withSettings } from "../../build/docs-site/playground/config-file.mjs";
+import { createHistory } from "../../build/docs-site/playground/history.mjs";
 import { generateExample } from "../../build/docs-site/playground/codegen/index.mjs";
 import { tokenizeExample } from "../../build/docs-site/playground/highlight.mjs";
 import { createConfig, withOutput, PNG_SIZES } from "../../build/docs-site/playground/config.mjs";
@@ -19,6 +21,80 @@ import {
   analyzeStyledQrScanability,
   renderStyledQrSvg,
 } from "../../build/docs-site/web/styled-qr-kmp-qrcode-web.mjs";
+
+// One gesture is one undo step, including a drag back to its initial value.
+{
+  const asset = { dataUri: "local image" };
+  const start = { scale: null, asset };
+  const history = createHistory(start);
+  assert.equal(history.undo(), null);
+  history.record({ ...start });
+  assert.equal(history.canUndo, false);
+  history.record({ scale: 70, asset }, "slider");
+  history.record(start, "slider");
+  assert.equal(history.canUndo, false);
+  history.record({ scale: 75, asset }, "slider");
+  history.record({ scale: 80, asset }, "slider");
+  history.finish();
+  history.record({ scale: 95, asset }, "slider");
+  assert.equal(history.undo().scale, 80);
+  assert.equal(history.undo(), start);
+  assert.equal(history.redo().asset, asset);
+  history.record({ scale: 80, asset });
+  assert.equal(history.canRedo, true);
+  history.record({ scale: 80, asset: null });
+  assert.equal(history.canRedo, false);
+  assert.equal(history.undo().asset, asset);
+  for (let i = 1; i <= 51; i++) history.record({ i });
+  for (let i = 50; i >= 1; i--) assert.equal(history.undo().i, i);
+  assert.equal(history.canUndo, false);
+  assert.equal(history.redo().i, 2);
+}
+console.log("Playground history, grouping and branching: PASS");
+
+const savedStyle = {
+  version: 1,
+  style: {
+    values: {"theme": "fintech", "finder-outer-color": "#0b3a82", "finder-center-color": "#532ba8"},
+    checked: {"finder-outer-custom": false, "finder-center-custom": false, "linear-mode": false, "solid-mode": true},
+    selected: {"shape": "", "patterns": "", "zone": "", "finder-outer": "", "finder-center": "", "ecc": "H", "surface": "lavender", "output": ""},
+    modules: {"scale": null, "radius": null, "custom": 4},
+    colors: {"fg": null, "bg": null, "opacity": null},
+    gradient: {"coords": [0, 0, 100, 100], "colors": ["#15329d", "#a01476"]},
+    logo: {"shape": "rounded-square", "backgroundHex": null, "size": "16", "padding": "2", "radius": "18", "opacity": "100"},
+  },
+};
+const privateState = withSettings({
+  values: { content: "private QR" },
+  logo: { asset: { dataUri: "data:image/png;base64,AAAA" } },
+}, savedStyle);
+const json = JSON.stringify(portable(privateState));
+assert.deepEqual(parseSettings(json), savedStyle);
+assert.deepEqual(readHash(styleHash(privateState)), savedStyle);
+assert.equal(withSettings(privateState, savedStyle).logo.asset, privateState.logo.asset);
+assert.equal(withSettings(privateState, savedStyle).values.content, "private QR");
+const dalmaState = { ...privateState, logo: { ...privateState.logo, asset: { demo: true, dataUri: "private" } } };
+const shared = readHash(styleHash(dalmaState));
+assert.equal(shared.builtinLogo, "dalma");
+assert.ok(!JSON.stringify(shared).includes("private"));
+assert.equal(parseSettings(JSON.stringify(portable(dalmaState))).builtinLogo, "dalma");
+assert.throws(() => parseSettings(JSON.stringify({ ...shared, builtinLogo: "other" })));
+assert.equal(readHash(styleHash(privateState)).builtinLogo, undefined);
+const file = portable(privateState, true, true);
+assert.equal(parseSettings(JSON.stringify(file), true).image, privateState.logo.asset.dataUri);
+assert.throws(() => parseSettings(JSON.stringify(file)));
+assert.throws(() => parseSettings(JSON.stringify({ ...file, image: "https://example.invalid" }), true));
+assert.throws(() => parseSettings('{"version":2}'));
+for (const [group, key, value] of [
+  ["modules", "scale", 54], ["gradient", "coords", [0, 1, 2, 101]],
+  ["checked", "linear-mode", true], ["selected", "shape", "unknown"],
+  ["colors", "fg", "red"], ["logo", "size", "99"], ["values", "content", "private QR"],
+]) {
+  const bad = JSON.parse(json);
+  bad.style[group][key] = value;
+  assert.throws(() => parseSettings(JSON.stringify(bad), true));
+}
+console.log("Settings v1, private fields and invalid imports: PASS");
 
 const adapter = createOptionsAdapter({ StyledQrLogoOptions, StyledQrOptions, StyledQrGradientOptions, StyledQrExportOptions, StyledQrScanabilityOptions });
 const kotlinPlatforms = ["android", "android-view", "compose"];

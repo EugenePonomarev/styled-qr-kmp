@@ -53,6 +53,8 @@ export function createColorControls(document, refresh) {
 
     return {
       clear,
+      snapshot: () => override,
+      restore(value) { override = value; },
       read(theme) {
         const value = override ?? theme[id];
         if (picker.value !== value) picker.value = value;
@@ -79,7 +81,7 @@ export function createColorControls(document, refresh) {
   // The global reset refreshes once after restoring all controls.
   document.querySelector("#reset").addEventListener("click", clear);
 
-  return themeId => {
+  function read(themeId) {
     const theme = palette[themeId];
     const fg = foreground.read(theme);
     const bg = background.read(theme);
@@ -91,5 +93,14 @@ export function createColorControls(document, refresh) {
       background: bg,
       foregroundAlpha: percent === null ? null : Math.round(percent * 255 / 100),
     };
+  }
+  return {
+    read,
+    snapshot: () => ({ fg: foreground.snapshot(), bg: background.snapshot(), opacity: opacity.percent() }),
+    restore(state) {
+      foreground.restore(state.fg);
+      background.restore(state.bg);
+      opacity.restore(state.opacity);
+    },
   };
 }

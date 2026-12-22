@@ -122,7 +122,7 @@ export function createGradientControls(document, refresh) {
     return el;
   });
 
-  return () => {
+  function read() {
     get("gradient-options").hidden = !mode.checked;
     get("solid-foreground").hidden = mode.checked;
     get("solid-opacity").hidden = mode.checked;
@@ -143,5 +143,13 @@ export function createGradientControls(document, refresh) {
       el.setAttribute("aria-pressed", String(startColor === presets[i][1] && endColor === presets[i][2]));
     });
     return { startColor, endColor, ...Object.fromEntries(points.map((key, i) => [key, coords[i] / 100])) };
+  }
+  return {
+    read,
+    snapshot: () => ({ coords: [...coords], colors: [...colors] }),
+    restore(state) {
+      setPoints([...state.coords]);
+      setColors(...state.colors);
+    },
   };
 }

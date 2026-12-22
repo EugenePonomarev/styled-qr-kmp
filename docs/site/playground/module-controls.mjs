@@ -72,6 +72,7 @@ export function percentControl(document, id, refresh) {
   return {
     show,
     clear() { override = null; },
+    restore(value) { override = value; },
     percent() { return override; },
     fraction() { return override === null ? null : override / 100; },
   };
@@ -109,6 +110,8 @@ function quietZoneControl(document, refresh) {
     if (event.key === "Enter") number.blur();
   });
   return {
+    snapshot: () => lastCustom,
+    restore(value) { lastCustom = value; restore(); },
     clear() {
       group.querySelector('input[value=""]').checked = true;
       lastCustom = 4;
@@ -173,5 +176,13 @@ export function createModuleControls(document, refresh) {
         : radius.fraction() ?? (geometry.diamondFrame ? 0.35 : null),
     };
   }
-  return { read: readModules, manualRadius: radius.fraction };
+  return {
+    read: readModules, manualRadius: radius.fraction,
+    snapshot: () => ({ scale: scale.percent(), radius: radius.percent(), custom: zone.snapshot() }),
+    restore(state) {
+      scale.restore(state.scale);
+      radius.restore(state.radius);
+      zone.restore(state.custom);
+    },
+  };
 }

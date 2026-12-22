@@ -9,6 +9,31 @@ function readImage(file) {
   });
 }
 
+let dalma;
+export function dalmaLogo() {
+  // Resolve only the packaged asset, never a URL supplied by a style or file.
+  dalma ??= fetch("playground/logo.png").then(async response => {
+    if (!response.ok) throw new Error("Missing Dalma logo");
+    const image = new Image();
+    image.src = await readImage(await response.blob());
+    await image.decode();
+    return Object.freeze({
+      dataUri: image.src, name: "Dalma QR", demo: true,
+      dimensions: `${image.naturalWidth} × ${image.naturalHeight} px`,
+    });
+  }).catch(error => {
+    dalma = null;
+    throw error;
+  });
+  return dalma;
+}
+
+export async function identifyLogo(asset) {
+  if (!asset.dataUri.startsWith("data:image/png;base64,")) return asset;
+  const original = await dalmaLogo().catch(() => null);
+  return original?.dataUri === asset.dataUri ? original : asset;
+}
+
 export function createLogoControls(document, refresh) {
   const get = id => document.querySelector("#logo-" + id);
   const file = get("file");
@@ -25,7 +50,7 @@ export function createLogoControls(document, refresh) {
   let dataUri = null;
   let revision = 0;
 
-  function sync() {
+  function updateLabels() {
     get("size-label").textContent = size.value + "%";
     get("padding-label").textContent = padding.value + "%";
     get("radius-row").hidden = shape !== "rounded-square";
@@ -33,6 +58,10 @@ export function createLogoControls(document, refresh) {
     get("opacity-label").textContent = opacity.value + "%";
     get("opacity-note").hidden = Number(opacity.value) === 100;
     for (const button of shapes) button.setAttribute("aria-pressed", String(button.value === shape));
+  }
+
+  function sync() {
+    updateLabels();
     refresh();
   }
 
@@ -44,49 +73,57 @@ export function createLogoControls(document, refresh) {
     hex.setAttribute("aria-invalid", "false");
   }
 
+  let asset = null;
+  function setAsset(value) {
+    asset = value;
+    dataUri = asset?.dataUri ?? null;
+    if (asset) get("thumb").src = dataUri;
+    else get("thumb").removeAttribute("src");
+    get("name").textContent = asset?.name ?? "";
+    get("dimensions").textContent = asset?.dimensions ?? "";
+    get("message").textContent = "";
+    get("selected").hidden = get("settings").hidden = get("remove").hidden = !asset;
+    get("empty").hidden = !!asset;
+    get("demo").hidden = asset?.demo ?? false;
+    get("choose").textContent = asset ? "Replace image" : "Choose image";
+  }
+
   function reset() {
     revision++;
-    dataUri = null;
-    get("thumb").removeAttribute("src");
-    get("name").textContent = get("dimensions").textContent = get("message").textContent = "";
-    get("selected").hidden = get("settings").hidden = get("remove").hidden = true;
-    get("empty").hidden = get("demo").hidden = false;
-    get("choose").textContent = "Choose image";
+    setAsset(null);
     radius.value = "18";
     opacity.value = "100";
     setColor(null);
     size.value = "16";
     padding.value = "2";
     shape = "rounded-square";
-    sync();
+    updateLabels();
   }
 
   async function load(imageFile) {
     const request = ++revision;
     get("message").textContent = "Loading image…";
-    const image = new Image();
+    let asset;
     try {
-      if (imageFile && (!formats.includes(imageFile.type) || imageFile.size > 5_000_000)) {
-        throw new Error("Invalid logo file");
+      if (imageFile) {
+        if (!formats.includes(imageFile.type) || imageFile.size > 5_000_000) throw new Error("Invalid logo file");
+        const image = new Image();
+        image.src = await readImage(imageFile);
+        await image.decode();
+        asset = await identifyLogo({
+          dataUri: image.src, name: imageFile.name, demo: false,
+          dimensions: `${image.naturalWidth} × ${image.naturalHeight} px`,
+        });
+      } else {
+        asset = await dalmaLogo();
       }
-      const source = imageFile ?? await fetch("playground/logo.png").then(response => response.blob());
-      image.src = await readImage(source);
-      await image.decode();
     } catch {
       if (request === revision) get("message").textContent = "Choose a valid PNG, JPEG or WebP up to 5 MB.";
       return;
     }
     // A newer selection or reset takes precedence over a slow decode.
     if (request !== revision) return;
-    dataUri = image.src;
-    get("message").textContent = "";
-    get("thumb").src = dataUri;
-    get("name").textContent = imageFile ? imageFile.name : "Dalma QR";
-    get("dimensions").textContent = `${image.naturalWidth} × ${image.naturalHeight} px`;
-    get("selected").hidden = get("settings").hidden = get("remove").hidden = false;
-    get("empty").hidden = true;
-    get("demo").hidden = !imageFile;
-    get("choose").textContent = "Replace image";
+    setAsset(asset);
     sync();
   }
 
@@ -133,13 +170,32 @@ export function createLogoControls(document, refresh) {
   opacity.addEventListener("input", sync);
   size.addEventListener("input", sync);
   padding.addEventListener("input", sync);
-  get("remove").addEventListener("click", reset);
-  get("reset").addEventListener("click", reset);
+  get("remove").addEventListener("click", () => { reset(); refresh(); });
+  get("reset").addEventListener("click", () => { reset(); refresh(); });
   document.querySelector("#reset").addEventListener("click", reset);
-  return () => dataUri === null ? null : {
+  const read = () => dataUri === null ? null : {
     dataUri, sizeFraction: size.value / 100, paddingFraction: padding.value / 100, backgroundShape: shape,
     backgroundHex,
     backgroundAlpha: Math.round(opacity.value * 255 / 100),
     cornerRadiusFraction: shape === "rounded-square" ? radius.value / 100 : null,
+  };
+  return {
+    read,
+    snapshot: () => ({
+      asset, shape, backgroundHex, size: size.value, padding: padding.value,
+      radius: radius.value, opacity: opacity.value,
+    }),
+    restore(state) {
+      revision++;
+      if (asset !== state.asset) setAsset(state.asset);
+      get("message").textContent = "";
+      shape = state.shape;
+      size.value = state.size;
+      padding.value = state.padding;
+      radius.value = state.radius;
+      opacity.value = state.opacity;
+      setColor(state.backgroundHex);
+      updateLabels();
+    },
   };
 }
