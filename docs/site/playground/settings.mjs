@@ -1,0 +1,179 @@
+import { dalmaLogo, identifyLogo } from "./logo-controls.mjs";
+import { portable, parseSettings, withSettings, styleHash, readHash } from "./config-file.mjs";
+
+async function decodeLogo(uri) {
+  const raw = atob(uri.split(",")[1]);
+  if (raw.length > 5000000) throw new Error("Image too large");
+  const type = uri.slice(11, uri.indexOf(";"));
+  const valid = type === "png" ? raw.startsWith("\x89PNG\r\n\x1a\n")
+    : type === "jpeg" ? raw.startsWith("\xff\xd8\xff")
+    : raw.startsWith("RIFF") && raw.slice(8, 12) === "WEBP";
+  if (!valid) throw new Error("Invalid image format");
+  const image = new Image();
+  image.src = uri;
+  await image.decode();
+  return identifyLogo({ dataUri: uri, name: "Imported logo", demo: false,
+    dimensions: `${image.naturalWidth} × ${image.naturalHeight} px` });
+}
+
+export function bindSettings(document, snapshot, apply, copy) {
+  const get = id => document.getElementById(id);
+  const status = get("settings-status");
+  const remember = get("remember-style");
+  const title = get("theme-name");
+  const list = get("saved-themes");
+  const key = "dalmaqr:" + location.pathname;
+  let revision = 0;
+  let themes = [];
+  function message(text) { status.textContent = text; }
+  async function restoreSettings(data, request, persist = true) {
+    const asset = data.image ? await decodeLogo(data.image)
+      : data.builtinLogo === "dalma" ? await dalmaLogo() : undefined;
+    if (request !== revision) return false;
+    if (data.builtinLogo && !asset?.demo) throw new Error("Mismatched logo");
+    apply(withSettings(snapshot(), data, asset), persist);
+    return true;
+  }
+  function store(suffix, value) {
+    try {
+      if (value === null) localStorage.removeItem(key + suffix);
+      else localStorage.setItem(key + suffix, JSON.stringify(value));
+      return true;
+    } catch {
+      message("Browser storage unavailable or full. Export a JSON file instead.");
+      return false;
+    }
+  }
+  function save(persist = true) {
+    revision++;
+    if (persist && remember.checked && !store(":last", portable(snapshot()))) remember.checked = false;
+  }
+  remember.addEventListener("change", () => {
+    if (remember.checked) save();
+    else if (store(":last", null)) message("Saved style cleared.");
+  });
+
+  get("export-settings").addEventListener("click", () => {
+    const data = portable(snapshot(), get("include-content").checked, get("include-logo").checked);
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "dalma-qr.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    message("Settings exported.");
+  });
+  const input = get("settings-file");
+  get("import-settings").addEventListener("click", () => input.click());
+  input.addEventListener("change", async () => {
+    const file = input.files[0];
+    input.value = "";
+    if (!file) return;
+    const request = ++revision;
+    try {
+      if (file.size > 8000000) throw new Error("File too large");
+      const data = parseSettings(await file.text(), true);
+      if (!await restoreSettings(data, request)) return;
+      message("Settings imported. Use Undo to restore your previous settings.");
+    } catch {
+      if (request === revision) message("Import failed. Choose a valid Dalma QR v1 file up to 8 MB.");
+    }
+  });
+  get("share-style").addEventListener("click", async () => {
+    const url = new URL(location.pathname, location.origin);
+    url.hash = styleHash(snapshot());
+    try {
+      await copy(document, url.href, () => true);
+      message(snapshot().logo.asset?.demo
+        ? "Style link copied with the Dalma logo. QR content excluded."
+        : "Style link copied. QR content and uploaded images excluded.");
+    } catch {
+      const field = get("style-url");
+      field.hidden = false;
+      field.value = url.href;
+      field.select();
+      message("Copy the selected link.");
+    }
+  });
+
+  function renderThemes() {
+    list.replaceChildren();
+    for (const entry of themes) {
+      const row = document.createElement("div");
+      const use = document.createElement("button");
+      use.type = "button";
+      use.textContent = entry.name;
+      use.onclick = async () => {
+        const request = ++revision;
+        try {
+          if (await restoreSettings(entry.data, request)) message("Applied " + entry.name + ".");
+        } catch {
+          if (request === revision) message("Could not load the Dalma logo.");
+        }
+      };
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Delete";
+      remove.setAttribute("aria-label", "Delete " + entry.name);
+      remove.onclick = () => {
+        if (!confirm("Delete “" + entry.name + "” from this browser?")) return;
+        const next = themes.filter(item => item !== entry);
+        if (store(":themes", next)) {
+          themes = next;
+          renderThemes();
+          message("Theme deleted.");
+        }
+      };
+      row.append(use, remove);
+      list.append(row);
+    }
+  }
+  get("save-theme").onclick = () => {
+    const name = title.value.trim();
+    if (!name) return message("Enter a theme name.");
+    const next = themes.filter(item => item.name.toLowerCase() !== name.toLowerCase());
+    if (next.length < themes.length && !confirm("Replace the saved theme “" + name + "”?")) return;
+    next.push({ name, data: portable(snapshot()) });
+    if (store(":themes", next)) {
+      themes = next;
+      title.value = "";
+      renderThemes();
+      message("Theme saved in this browser.");
+    }
+  };
+
+  async function loadLink() {
+    const request = ++revision;
+    if (!location.hash.startsWith("#style=")) return;
+    try {
+      if (!await restoreSettings(readHash(location.hash), request, false)) return;
+      message("Shared style applied.");
+    } catch {
+      if (request !== revision) return;
+      get("settings-panel").open = true;
+      message("Could not open this style. Check the link and the availability of the Dalma logo.");
+    }
+  }
+  window.addEventListener("hashchange", loadLink);
+  queueMicrotask(async () => {
+    const linked = location.hash.startsWith("#style=");
+    if (linked) loadLink();
+    try {
+      const last = localStorage.getItem(key + ":last");
+      if (last) {
+        const data = parseSettings(last);
+        remember.checked = true;
+        if (!linked) await restoreSettings(data, ++revision, false);
+      }
+      const saved = JSON.parse(localStorage.getItem(key + ":themes") ?? "[]");
+      themes = saved.map(({ name, data }) => {
+        if (typeof name !== "string" || !name.trim() || name.length > 40) throw new Error("Invalid name");
+        return { name, data: parseSettings(JSON.stringify(data)) };
+      });
+      renderThemes();
+    } catch {
+      message("Could not read saved settings. JSON import and export are still available.");
+    }
+  });
+  return save;
+}

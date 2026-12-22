@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dalma QR · Design system</title>
+  <script src="playground/appearance.js"></script>
+  <link rel="stylesheet" href="playground/design.css">
+  <style>
+    body { width: var(--page); margin: auto; padding-block: var(--s6); }
+    header, .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); }
+    header { border-bottom: 1px solid var(--line); padding-bottom: var(--s5); }
+    header img { background: white; border-radius: var(--radius-sm); }
+    h1 { font-size: var(--display); line-height: 1; letter-spacing: -.06em; margin-bottom: var(--s4); }
+    h1 span { color: var(--accent); }
+    h2 { font-size: var(--heading); letter-spacing: -.04em; margin: var(--s6) 0 var(--s4); }
+    h3 { margin: 0 0 var(--s4); }
+    p { color: var(--muted); max-width: 70ch; }
+    .dalma-card { min-width: 0; }
+    .dalma-field { display: block; width: 100%; margin: var(--s2) 0 var(--s4); }
+    #palette { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--s3); }
+    #palette div { padding: var(--s2); font: var(--small) var(--mono); border: 1px solid var(--line); border-radius: var(--radius); }
+    #palette i { display: block; height: 64px; border-radius: var(--radius-sm); margin-bottom: var(--s2); }
+    #palette small { display: block; color: var(--muted); margin-top: 4px; }
+    .dalma-alert { margin-bottom: var(--s2); }
+    .dalma-code { margin: 0; }
+    .row strong { font-size: 21px; letter-spacing: -.04em; }
+    .editor { margin-top: var(--s5); background: var(--subtle); }
+    .editor label { display: grid; gap: var(--s2); }
+    .editor input { width: 100%; accent-color: var(--accent); }
+    #editor-status { min-height: 1.5em; margin-bottom: 0; }
+    #tokens { max-height: 240px; }
+    #sample { display: block; background: var(--selected); color: var(--accent); padding: var(--s3); border-radius: var(--radius-sm); }
+    footer { margin-top: var(--s7); padding-block: var(--s4); border-top: 1px solid var(--line); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="row"><img src="playground/logo.png" width="37" height="38" alt=""><strong>Dalma QR</strong></div>
+    <nav class="dalma-nav"><a href="#colors">Colors</a><a href="#components">Components</a><a href="#layout">Layout</a></nav>
+    <div class="site-tools">
+      <button id="appearance" class="dalma-button icon-button" aria-pressed="false" aria-label="Dark mode" data-tip="Dark mode">
+        <svg class="dalma-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg>
+      </button>
+    </div>
+  </header>
+  <h1>Every spot in its place<span>.</span></h1>
+  <div class="row">
+    <p>Compare both palettes in light and dark mode. Interface colors never change the exported QR code.</p>
+    <div class="dalma-tabs" role="group" aria-label="Accent">
+      <button class="dalma-button" aria-pressed="true" value="violet">Violet</button>
+      <button class="dalma-button" aria-pressed="false" value="mono">Monochrome</button>
+    </div>
+  </div>
+  <section class="dalma-card editor" aria-label="Design editor">
+    <div class="dalma-grid">
+      <label>Control radius <output id="radius-value"></output>
+        <input id="radius" type="range" min="0" max="22" value="12">
+      </label>
+      <label>Panel spacing <output id="spacing-value"></output>
+        <input id="spacing" type="range" min="12" max="40" step="2" value="24">
+      </label>
+      <label>Body size <output id="body-value"></output>
+        <input id="body" type="range" min="14" max="20" value="16">
+      </label>
+    </div>
+    <p>Changes preview on this page. Save keeps this draft in your browser. Download CSS exports the current palette and measurements for use after design.css.</p>
+    <div class="row">
+      <button class="dalma-button primary" id="save">Save draft</button>
+      <button class="dalma-button" id="download">Download CSS</button>
+      <button class="dalma-button" id="defaults">Reset draft</button>
+    </div>
+    <p id="editor-status" role="status"></p>
+    <details><summary>CSS preview</summary><pre class="dalma-code" id="tokens"></pre></details>
+  </section>
+  <h2 id="colors">Colors</h2>
+  <div id="palette"></div>
+  <h2 id="components">Components</h2>
+  <div class="dalma-grid">
+    <section class="dalma-card">
+      <h3>Fields and actions</h3>
+      <label for="name">Theme name</label>
+      <input class="dalma-field" id="name" placeholder="My theme" maxlength="40">
+      <div class="row"><button class="dalma-button primary" id="preview">Preview</button><button class="dalma-button" id="clear">Clear</button></div>
+      <p id="sample" role="status">Selected theme</p>
+    </section>
+    <section class="dalma-card">
+      <h3>Feedback</h3>
+      <div class="dalma-alert" data-kind="success">Settings imported.</div>
+      <div class="dalma-alert" data-kind="warning">Keep at least four modules of clear space.</div>
+      <div class="dalma-alert" data-kind="error">Choose a valid image up to 5 MB.</div>
+    </section>
+    <section class="dalma-card">
+      <div class="row"><h3>Code</h3><button id="copy" class="dalma-button" data-tip="Copy Kotlin">Copy</button></div>
+      <pre class="dalma-code"><code>import io.github.eugeneponomarev.styledqr.theme.QrThemes
+
+val style = QrThemes.Fintech
+    .createStyle()</code></pre>
+      <p>Keep indentation and allow horizontal scrolling inside long examples.</p>
+    </section>
+  </div>
+  <h2 id="layout">Layout and type</h2>
+  <div class="dalma-grid">
+    <section><h3>Grid</h3><p>Use 88% of the viewport up to 1190 px. The Builder uses two equal columns with a 6% gap and stacks at 760 px.</p></section>
+    <section><h3>Spacing and shape</h3><p>Space elements by 4, 8, 12, 16, 24, 32 or 48 px. Use 8 px corners for small elements, 12 px for controls and 16 px for cards. Draw icons on a 24-unit grid.</p></section>
+    <section><h3>Typography</h3><p>Use Arial at 16 px for body text, 13 px for hints and 24 px for headings. Display text scales from 38 to 66 px. Code uses the system monospace stack.</p></section>
+  </div>
+  <footer>Dalma QR · Interface reference</footer>
+  <script>
+    const get = id => document.getElementById(id);
+    const root = document.documentElement;
+    const key = "dalmaqr:design-draft";
+    const controls = { radius: "--radius", spacing: "--s5", body: "--body" };
+    function update() {
+      for (const [id, property] of Object.entries(controls)) {
+        const value = get(id).value + "px";
+        root.style.setProperty(property, value);
+        get(id + "-value").textContent = value;
+      }
+    }
+    function paint() {
+      for (const tab of tabs) tab.setAttribute("aria-pressed", String(tab.value === root.dataset.palette));
+      const css = getComputedStyle(document.documentElement);
+      const properties = ["paper", "panel", "subtle", "ink", "muted", "line", "control-line", "accent",
+        "selected", "on-ink", "danger", "danger-bg", "caution", "caution-bg", "success", "success-bg",
+        "radius", "s5", "body"];
+      const values = properties.map(name => "  --" + name + ": " + css.getPropertyValue("--" + name).trim() + ";");
+      get("tokens").textContent = [":root[data-appearance=" + root.dataset.appearance + "] {", ...values, "}"].join("\n");
+      get("palette").replaceChildren();
+      for (const name of ["paper", "panel", "ink", "muted", "accent", "selected", "success", "caution", "danger"]) {
+        const tile = document.createElement("div");
+        const swatch = document.createElement("i");
+        const value = document.createElement("small");
+        value.textContent = css.getPropertyValue("--" + name);
+        swatch.style.background = value.textContent;
+        tile.append(swatch, name, value);
+        get("palette").append(tile);
+      }
+    }
+    const tabs = document.querySelectorAll(".dalma-tabs button");
+    for (const tab of tabs) tab.onclick = () => { root.dataset.palette = tab.value; };
+    for (const id of Object.keys(controls)) get(id).oninput = update;
+    const status = get("editor-status");
+    get("save").onclick = () => {
+      const data = { palette: root.dataset.palette };
+      for (const id of Object.keys(controls)) data[id] = get(id).value;
+      try {
+        localStorage.setItem(key, JSON.stringify(data));
+        status.textContent = "Draft saved. Reload to restore this preview.";
+      } catch { status.textContent = "Browser storage unavailable. Download CSS instead."; }
+    };
+    get("defaults").onclick = () => {
+      root.dataset.palette = "violet";
+      for (const id of Object.keys(controls)) get(id).value = get(id).defaultValue;
+      update();
+      try {
+        localStorage.removeItem(key);
+        status.textContent = "Draft cleared.";
+      } catch { status.textContent = "Preview reset. Storage unavailable."; }
+    };
+    get("download").onclick = () => {
+      paint();
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([get("tokens").textContent], { type: "text/css" }));
+      link.download = "dalma-" + root.dataset.palette + "-" + root.dataset.appearance + ".css";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    };
+    document.addEventListener("DOMContentLoaded", () => {
+      try {
+        const data = JSON.parse(localStorage.getItem(key));
+        if (data) {
+          root.dataset.palette = data.palette === "mono" ? "mono" : "violet";
+          for (const id of Object.keys(controls)) get(id).value = data[id];
+          status.textContent = "Saved draft restored.";
+        }
+      } catch { status.textContent = "Draft unavailable. You can still download CSS."; }
+      update();
+      paint();
+      new MutationObserver(paint).observe(root, { attributes: true });
+    });
+    get("preview").onclick = () => { get("sample").textContent = get("name").value.trim() || "Selected theme"; };
+    get("clear").onclick = () => { get("name").value = ""; get("preview").click(); };
+    get("copy").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(document.querySelector("code").textContent);
+        get("copy").textContent = "Copied";
+      } catch { get("copy").textContent = "Copy failed"; }
+    };
+  </script>
+</body>
+</html>

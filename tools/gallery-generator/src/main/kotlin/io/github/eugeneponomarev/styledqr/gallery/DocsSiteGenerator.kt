@@ -17,7 +17,13 @@ internal val docsWebModules = listOf(
 internal val playgroundAssets = listOf(
     "playground/logo.png",
     "playground/studio.css",
+    "playground/design.css",
+    "playground/appearance.js",
     "playground/config.mjs",
+    "playground/history.mjs",
+    "playground/state.mjs",
+    "playground/config-file.mjs",
+    "playground/settings.mjs",
     "playground/module-controls.mjs",
     "playground/finder-controls.mjs",
     "playground/color-controls.mjs",

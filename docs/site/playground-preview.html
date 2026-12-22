@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>QR Builder · Dalma QR</title>
   <link rel="icon" href="playground/logo.png">
+  <script src="playground/appearance.js"></script>
+  <link rel="stylesheet" href="playground/design.css">
   <link rel="stylesheet" href="playground/studio.css">
 </head>
 <body data-gallery="../gallery/">
@@ -16,12 +18,52 @@
       <a href="getting-started.html">Documentation</a>
       <a href="safety.html">Safety</a>
     </nav>
-    <a class="github" href="https://github.com/EugenePonomarev/styled-qr-kmp">GitHub</a>
+    <div class="site-tools">
+      <button type="button" id="appearance" class="icon-button" aria-label="Dark mode" aria-pressed="false" data-tip="Dark mode">
+        <svg class="dalma-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg>
+      </button>
+      <a class="github" href="https://github.com/EugenePonomarev/styled-qr-kmp">GitHub</a>
+    </div>
   </header>
   <main>
     <div class="title">
       <h1>QR Builder<span>.</span></h1>
     </div>
+    <details id="settings-panel">
+      <summary>Settings &amp; sharing</summary>
+      <div class="settings-grid">
+        <section>
+          <h3>Configuration file</h3>
+          <label><input type="checkbox" id="include-content"> Include QR content</label>
+          <label><input type="checkbox" id="include-logo"> Embed logo image in JSON</label>
+          <p>Files are plain text. The built-in Dalma logo is referenced automatically. Omitted content and images stay unchanged on import.</p>
+          <input type="file" id="settings-file" accept=".json,application/json" hidden>
+          <button type="button" id="export-settings">Export JSON</button>
+          <button type="button" id="import-settings">Import JSON</button>
+        </section>
+        <section>
+          <h3>Style preferences</h3>
+          <label for="ui-palette">Interface accent</label>
+          <select id="ui-palette">
+            <option value="violet">Violet</option>
+            <option value="mono">Monochrome</option>
+          </select>
+          <label><input type="checkbox" id="remember-style"> Remember style on this device</label>
+          <p>Links and saved styles remember the built-in Dalma logo. QR content and uploaded images stay private.</p>
+          <button type="button" id="share-style">Copy style link</button>
+          <input type="text" id="style-url" aria-label="Style link" hidden readonly>
+        </section>
+        <section>
+          <h3>My themes</h3>
+          <div class="theme-editor">
+            <input type="text" id="theme-name" aria-label="Theme name" maxlength="40" placeholder="Theme name">
+            <button type="button" id="save-theme">Save theme</button>
+          </div>
+          <div id="saved-themes"></div>
+        </section>
+      </div>
+      <p id="settings-status" role="status"></p>
+    </details>
     <div class="builder">
       <section class="panel" aria-label="QR settings">
         <div class="field">
@@ -372,7 +414,11 @@
 
         <div class="preview-heading">
           <h2>Live preview</h2>
-          <button id="reset" type="button" title="Keep content and reset styling and export settings">Reset settings</button>
+          <div class="history-actions">
+            <button id="undo" type="button" disabled aria-keyshortcuts="Control+Z Meta+Z"><span aria-hidden="true">↶</span> Undo</button>
+            <button id="redo" type="button" disabled aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"><span aria-hidden="true">↷</span> Redo</button>
+            <button id="reset" type="button" title="Keep content and reset styling and export settings">Reset settings</button>
+          </div>
         </div>
         <div class="preview-frame">
           <img id="preview" alt="Generated QR code" hidden>

@@ -1,3 +1,4 @@
+import { bindHistory } from "./state.mjs";
 import { createLogoControls } from "./logo-controls.mjs";
 import { createGradientControls } from "./gradient-controls.mjs";
 import { createColorControls } from "./color-controls.mjs";
@@ -46,9 +47,9 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   const codePlatformGroup = document.querySelector("#code-platform");
   const codePlatformValue = () => codePlatformGroup.querySelector("input:checked").value;
 
-  const readLogo = createLogoControls(document, updatePreview);
-  const readGradient = createGradientControls(document, updatePreview);
-  const readColors = createColorControls(document, updatePreview);
+  const logoControls = createLogoControls(document, updatePreview);
+  const gradientControls = createGradientControls(document, updatePreview);
+  const colorControls = createColorControls(document, updatePreview);
 
   const preview = document.querySelector("#preview");
   const status = document.querySelector("#status");
@@ -81,9 +82,9 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
       errorCorrection: eccValue(),
       ...layers,
       ...modules.read(theme.value, shapeValue(), layers),
-      gradient: readGradient(),
-      logo: readLogo(),
-      colors: readColors(theme.value),
+      gradient: gradientControls.read(),
+      logo: logoControls.read(),
+      colors: colorControls.read(theme.value),
       sizePx: size === "" ? null : Number(size),
     });
   }
@@ -147,11 +148,13 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
     status.textContent = diagnosticText(message);
   }
 
+  let record;
   function updatePreview() {
     exporter.invalidate();
     download.removeAttribute("aria-busy");
     const config = readConfig();
     currentConfig = config;
+    record?.();
     finders.sync(config, modules.manualRadius());
 
     updateCodeExample(config);
@@ -177,6 +180,7 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   function selectOutput(size) {
     const config = withOutput(currentConfig, size === "" ? null : Number(size));
     currentConfig = config;
+    record?.();
     updateCodeExample(config);
     updateScanability(config);
     return config;
@@ -237,8 +241,10 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
 
   updatePreview();
 
-  // Keep the QR engine and plain-text examples usable without the optional highlighter.
   if (generatedCode.ownerDocument) {
+    record = bindHistory(document, { modules, colors: colorControls, gradient: gradientControls, logo: logoControls }, copyPlainText);
+
+    // Keep the QR engine and plain-text examples usable without the optional highlighter.
     import("./highlight.mjs").then(({ highlightExample }) => {
       highlight = highlightExample;
       highlight(generatedCode, codePlatformValue());
