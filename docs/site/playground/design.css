@@ -106,3 +106,25 @@ body { margin: 0; background: var(--paper); color: var(--ink); font: var(--body)
   background: var(--ink);
   color: var(--on-ink);
 }
+
+.site-bar, .site-bottom, .site-bar nav, .site-bar .brand {
+  display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
+}
+.site-bar, .site-bottom { width: var(--page); margin: auto; }
+.site-bar { min-height: 92px; justify-content: space-between; border-bottom: 1px solid var(--line); }
+.site-bar a, .site-bottom a { font: 600 15px var(--sans); color: var(--ink); text-decoration: none; }
+.site-bar .brand { font-size: 25px; letter-spacing: -1.2px; gap: 10px; }
+.site-bar .github, .site-bar button {
+  border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 13px 16px; cursor: pointer; color: var(--ink);
+}
+.site-bar a[aria-current], .site-bar a:hover, .site-bottom a:hover { color: var(--accent); }
+.site-bottom { padding: 32px 0; border-top: 1px solid var(--line); gap: 16px; }
+.site-bottom a:first-child { margin-right: auto; }
+@media (max-width: 880px) {
+  .site-bar { padding: 16px 0; gap: 14px 6px; }
+  .site-bar nav { order: 3; width: 100%; gap: 10px 16px; }
+  .site-bar nav a, .site-bottom a { font-size: 13px; }
+  .site-bar .brand { font-size: 20px; gap: 6px; }
+  .site-bar .github { padding: 11px 8px; }
+}
+[data-appearance=dark] .site-bar .brand img { background: white; border-radius: 6px; }
