@@ -37,6 +37,54 @@ async function copyPlainText(document, text, isCurrent) {
   }
 }
 
+function bindInspector(document, preview, readConfig) {
+  const dialog = document.getElementById("large-qr");
+  const image = dialog.querySelector("img");
+  const zoom = dialog.querySelector("input");
+  const copy = document.getElementById("copy-image");
+  const status = dialog.querySelector("p");
+
+  for (const button of document.querySelectorAll("[data-jump]")) {
+    button.onclick = () => {
+      const target = document.getElementById(button.dataset.jump);
+      target.scrollIntoView({ block: "start" });
+      if (target.tagName === "FIELDSET") target.querySelector("input:checked")?.focus({ preventScroll: true });
+      else target.focus({ preventScroll: true });
+    };
+  }
+
+  document.getElementById("expand-qr").onclick = () => {
+    zoom.value = "100";
+    image.style.width = "100%";
+    image.src = preview.src;
+    status.textContent = "";
+    dialog.showModal();
+    dialog.scrollTo(0, 0);
+  };
+  zoom.oninput = () => { image.style.width = zoom.value + "%"; };
+  dialog.onclose = () => image.removeAttribute("src");
+
+  async function png(config) {
+    const output = withOutput(config, 1024).output;
+    const result = await web.renderStyledQrPng(config.content, adapter.raster(output), adapter.style(config));
+    if (!result.dataUri || result.error) throw new Error("PNG unavailable");
+    return (await fetch(result.dataUri)).blob();
+  }
+
+  copy.hidden = !navigator.clipboard?.write || !window.ClipboardItem;
+  copy.onclick = async () => {
+    copy.disabled = true;
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": png(readConfig()) })]);
+      status.textContent = "PNG copied.";
+    } catch {
+      status.textContent = "Copy unavailable. Close this view and download the PNG.";
+    } finally {
+      copy.disabled = false;
+    }
+  };
+}
+
 export function initPlayground(document, analyze = web.analyzeStyledQrScanability) {
   const content = document.querySelector("#content");
   const theme = document.querySelector("#theme");
@@ -163,6 +211,7 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
     previewFailed = result.failed;
     download.disabled = !currentSvg || config.colors?.foregroundAlpha === 0;
     preview.hidden = !currentSvg;
+    if (generatedCode.ownerDocument) document.getElementById("expand-qr").disabled = download.disabled;
     // A rounded preview must never clip the outer modules of a borderless QR.
     preview.classList.toggle("tight-zone", (config.modules.quietZoneModules ?? 4) < 4);
     if (currentSvg) preview.src = result.src;
@@ -242,6 +291,7 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   updatePreview();
 
   if (generatedCode.ownerDocument) {
+    bindInspector(document, preview, () => currentConfig);
     record = bindHistory(document, { modules, colors: colorControls, gradient: gradientControls, logo: logoControls }, copyPlainText);
 
     // Keep the QR engine and plain-text examples usable without the optional highlighter.
