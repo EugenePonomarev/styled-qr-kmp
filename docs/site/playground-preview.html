@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="playground/studio.css">
 </head>
 <body data-gallery="../gallery/">
-  <header>
+  <header class="site-bar">
     <a class="brand" href="index.html"><img width="37" height="38" src="playground/logo.png" alt="">Dalma QR</a>
     <nav aria-label="Site navigation">
       <a href="gallery.html">Gallery</a>
@@ -64,6 +64,11 @@
       </div>
       <p id="settings-status" role="status"></p>
     </details>
+    <div class="jump-links" role="group" aria-label="Jump to">
+      <button type="button" data-jump="content">Settings</button>
+      <button type="button" data-jump="live-panel">Preview</button>
+      <button type="button" data-jump="code-platform">Code</button>
+    </div>
     <div class="builder">
       <section class="panel" aria-label="QR settings">
         <div class="field">
@@ -410,7 +415,7 @@
         </p>
       </section>
 
-      <section class="panel preview-panel" aria-label="Live preview" tabindex="0">
+      <section id="live-panel" class="panel preview-panel" aria-label="Live preview" tabindex="0">
 
         <div class="preview-heading">
           <h2>Live preview</h2>
@@ -421,6 +426,11 @@
           </div>
         </div>
         <div class="preview-frame">
+          <button id="expand-qr" type="button" aria-label="Enlarge QR code" title="Enlarge QR code" disabled>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/>
+            </svg>
+          </button>
           <img id="preview" alt="Generated QR code" hidden>
         </div>
 
@@ -491,7 +501,24 @@
       </div>
       <p id="copy-status" class="note" role="status" aria-live="polite"></p>
     </section>
+    <dialog id="large-qr" aria-label="Enlarged QR code">
+      <form method="dialog">
+        <button id="copy-image" type="button">Copy PNG · 1024 px</button>
+        <button autofocus>Close</button>
+      </form>
+      <p role="status"></p>
+      <img alt="Enlarged QR code">
+      <label>Zoom <input type="range" min="100" max="300" step="25" value="100"></label>
+    </dialog>
   </main>
+  <footer class="site-bottom">
+    <a href="index.html">Dalma QR</a>
+    <a href="gallery.html">Gallery</a>
+    <a href="playground.html">QR Builder</a>
+    <a href="getting-started.html">Documentation</a>
+    <a href="safety.html">Safety</a>
+    <a href="https://github.com/EugenePonomarev/styled-qr-kmp">GitHub ↗</a>
+  </footer>
 
   <script>
     // A failed static import prevents the entire module from running.

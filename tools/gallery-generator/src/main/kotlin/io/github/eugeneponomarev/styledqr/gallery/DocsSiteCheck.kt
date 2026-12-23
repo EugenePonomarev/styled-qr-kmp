@@ -87,6 +87,10 @@ internal fun checkDocsSite(siteDirectory: Path) {
         "Missing site Web module import"
     }
 
+    require(htmlByPage.getValue("gallery.html").contains("""from "./playground/gallery.mjs"""")) {
+        "Missing gallery entry import"
+    }
+
     val idsByPage = htmlByPage.mapValues { (_, html) ->
         ID_ATTRIBUTE.findAll(html)
             .map { it.groupValues[1] }

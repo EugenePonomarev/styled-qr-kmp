@@ -144,6 +144,23 @@ export function bindSettings(document, snapshot, apply, copy) {
 
   async function loadLink() {
     const request = ++revision;
+    if (location.hash === "#story" && document.body.dataset.story) {
+      const state = snapshot();
+      state.values.content = document.body.dataset.story;
+      state.values.theme = "minimal";
+      state.selected.ecc = "H";
+      apply(state, false);
+      return;
+    }
+    if (location.hash.startsWith("#theme=")) {
+      const theme = get("theme");
+      const id = location.hash.slice(7);
+      if ([...theme.options].some(option => option.value === id)) {
+        theme.value = id;
+        theme.dispatchEvent(new Event("change"));
+      }
+      return;
+    }
     if (!location.hash.startsWith("#style=")) return;
     try {
       if (!await restoreSettings(readHash(location.hash), request, false)) return;
@@ -156,7 +173,7 @@ export function bindSettings(document, snapshot, apply, copy) {
   }
   window.addEventListener("hashchange", loadLink);
   queueMicrotask(async () => {
-    const linked = location.hash.startsWith("#style=");
+    const linked = location.hash === "#story" || /^#(style|theme)=/.test(location.hash);
     if (linked) loadLink();
     try {
       const last = localStorage.getItem(key + ":last");

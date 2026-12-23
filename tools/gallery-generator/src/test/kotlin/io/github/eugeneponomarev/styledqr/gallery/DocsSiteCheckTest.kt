@@ -20,6 +20,23 @@ class DocsSiteCheckTest {
     }
 
     @Test
+    fun homeHasReadyToDisplayArtworkAndPlatformExamples() = withSite { site ->
+        val page = Files.readString(site.resolve("index.html"))
+        assertTrue(page.contains("""src="playground/home-ink.svg""""))
+        val styles = listOf("ink", "violet", "forest", "berry").map { id ->
+            val path = "playground/home-$id.svg"
+            assertTrue(page.contains("""data-file="$path""""))
+            Files.readString(site.resolve(path)).also {
+                assertTrue(it.contains("data:image/png;base64,"))
+            }
+        }
+        assertTrue(styles.distinct().size == styles.size)
+        listOf("compose", "android-view", "ios", "swiftui", "web", "typescript", "android").forEach {
+            assertTrue(page.contains("""<code id="$it""""))
+        }
+    }
+
+    @Test
     fun brokenLocalLinkIsReported() = withSite { site ->
         val page = site.resolve("index.html")
         val original = Files.readString(page)
