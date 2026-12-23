@@ -191,6 +191,8 @@ export function initGallery(document) {
     const picture = document.createElement("div"); picture.className = "picture";
     if (mats) picture.style.background = `color-mix(in srgb, ${bg} 70%, var(--panel))`;
     const img = document.createElement("img");
+    img.decoding = "async";
+    if (entry.encoding.matrixSize >= 57) idle(() => rasterizeTile(entry, img));
     img.src = file; img.alt = (TITLES[id] ?? entry.caption) + " QR code"; img.width = 240; img.height = 240; img.loading = "lazy";
     const open = document.createElement("button"); open.className = "open"; open.type = "button";
     open.setAttribute("aria-label", "Preview " + (TITLES[id] ?? entry.caption));
@@ -212,6 +214,21 @@ export function initGallery(document) {
     tile.append(picture, split, meta, tags, foot);
     return tile;
   }
+
+  function rasterizeTile(entry, img) {
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const size = 480;
+        const canvas = document.createElement("canvas");
+        canvas.width = size; canvas.height = size;
+        canvas.getContext("2d").drawImage(image, 0, 0, size, size);
+        img.src = canvas.toDataURL("image/png");
+      } catch { /* keep the SVG if canvas is unavailable */ }
+    };
+    image.src = `gallery/${entry.filename}`;
+  }
+  const idle = window.requestIdleCallback || (fn => setTimeout(fn, 250));
 
   function buildChips() {
     const chips = get("chips"); chips.replaceChildren();
@@ -246,11 +263,11 @@ export function initGallery(document) {
   function restartBar() {
     if (!specBar) return;
     specBar.style.transition = "none";
-    specBar.style.width = "0";
+    specBar.style.transform = "scaleX(0)";
     void specBar.offsetWidth;
     if (!specPaused) {
-      specBar.style.transition = "width 2600ms linear";
-      specBar.style.width = "100%";
+      specBar.style.transition = "transform 2600ms linear";
+      specBar.style.transform = "scaleX(1)";
     }
   }
   function renderSpecimen() {
@@ -280,7 +297,7 @@ export function initGallery(document) {
       specPaused = !specPaused;
       get("spec-toggle").setAttribute("aria-pressed", String(specPaused));
       get("spec-toggle").setAttribute("aria-label", specPaused ? "Resume rotation" : "Pause rotation");
-      if (specPaused) { stopSpec(); if (specBar) { specBar.style.transition = "none"; specBar.style.width = "0"; } }
+      if (specPaused) { stopSpec(); if (specBar) { specBar.style.transition = "none"; specBar.style.transform = "scaleX(0)"; } }
       else { restartBar(); startSpec(); }
     });
   }
