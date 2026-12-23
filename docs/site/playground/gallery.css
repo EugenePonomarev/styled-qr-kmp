@@ -18,7 +18,7 @@ h1 em { font-style: normal; color: var(--accent); }
 .specimen .sheet { width: min(72%, 300px); aspect-ratio: 1; border-radius: 9%; background: #fff; box-shadow: 0 18px 30px #44309029, 0 4px 6px #44309020; display: grid; place-items: center; cursor: pointer; }
 .specimen .sheet svg { width: 100%; height: 100%; border-radius: 9%; }
 .specimen .bar-track { position: absolute; top: 0; left: 30px; right: 30px; height: 3px; }
-.specimen .bar { position: absolute; top: 0; left: 0; height: 100%; width: 0; background: var(--accent); border-radius: 3px; }
+.specimen .bar { position: absolute; top: 0; left: 0; height: 100%; width: 100%; background: var(--accent); border-radius: 3px; transform: scaleX(0); transform-origin: 0 50%; }
 .specimen .meta { position: absolute; bottom: 20px; left: 0; right: 0; transform: none; display: flex; align-items: center; justify-content: center; flex-wrap: nowrap; gap: 8px; padding-inline: 12px; }
 .specimen .meta-pill { background: var(--panel); border-radius: 50px; padding: 8px 14px; box-shadow: 0 4px 10px #0001; font-size: .8rem; font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; flex: none; }
 .specimen .meta-pill.dots { gap: 5px; padding: 8px 12px; }
@@ -30,7 +30,7 @@ h1 em { font-style: normal; color: var(--accent); }
 .specimen .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 1.8s infinite; }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
 
-.toolbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; padding: var(--s3) 0; background: color-mix(in srgb, var(--paper) 90%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.toolbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; padding: var(--s3) 0; background: var(--paper); border-bottom: 1px solid var(--line); }
 #chips button { font-size: .875rem; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); color: var(--muted); padding: 9px 15px; cursor: pointer; font-weight: 600; display: inline-flex; gap: 7px; align-items: center; }
 #chips button:hover { border-color: var(--accent); color: var(--ink); }
 #chips button[aria-pressed=true] { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
@@ -55,7 +55,7 @@ h1 em { font-style: normal; color: var(--accent); }
 .section-head p { margin: 0; max-width: 320px; color: var(--muted); font-size: .88rem; text-align: right; }
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 38px 24px; }
 .tiles.compact { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 16px; }
-.tile { min-width: 0; }
+.tile { min-width: 0; contain-intrinsic-size: auto 400px; }
 .picture { display: grid; place-items: center; aspect-ratio: 1.12; width: 100%; border-radius: 22px; border: 1px solid var(--line); position: relative; overflow: hidden; transition: box-shadow .2s; }
 .picture img { width: 70%; height: auto; border-radius: 7%; box-shadow: 0 10px 22px #15152b12; transition: transform .2s; }
 .picture:hover img { transform: scale(1.05); }
