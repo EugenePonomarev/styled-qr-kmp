@@ -90,6 +90,7 @@ private val copiedAssets = listOf(
     "playground/logo.png",
     "playground/studio.css",
     "playground/design.css",
+    "playground/docs.mjs",
     "playground/appearance.js",
     "playground/home.mjs",
     "playground/home.css",
@@ -197,7 +198,8 @@ private fun sitePage(
         $content
           </main>
         $footer
-        </body>
+        <script type="module" src="playground/docs.mjs"></script>
+</body>
         </html>
     """.trimIndent() + "\n"
 }
@@ -268,7 +270,7 @@ private fun homeContent(version: String): String = """
 
     <section id="start" data-version="${escapeHtml(version)}">
       <div class="split">
-        <h2>Quick start</h2>
+        <h2 id="quick-start">Quick start<a class="heading-anchor" href="#quick-start" aria-label="Link to this section">#</a></h2>
       </div>
       <div>
         <div class="row" id="tabs" role="group" aria-label="Platform" hidden>
@@ -317,7 +319,7 @@ const result = renderStyledQrSvg("${GalleryPayloads.projectUrl}", options)</code
 
     <section class="duo" id="studio">
       <div>
-        <h2>Style every detail.</h2>
+        <h2 id="style-every-detail">Style every detail.<a class="heading-anchor" href="#style-every-detail" aria-label="Link to this section">#</a></h2>
         <p>Change the modules, corner markers and colors. Take the result into QR Builder to fine-tune it.</p>
         <div id="controls" hidden>
           <fieldset><legend>Modules</legend>
@@ -350,7 +352,7 @@ const result = renderStyledQrSvg("${GalleryPayloads.projectUrl}", options)</code
     <section class="duo" id="safety-demo">
       <div class="canvas"><img id="proof" alt="Scanability example" src="gallery/theme-minimal.svg"></div>
       <div>
-        <h2>Designed to be scanned.</h2>
+        <h2 id="designed-to-be-scanned">Designed to be scanned.<a class="heading-anchor" href="#designed-to-be-scanned" aria-label="Link to this section">#</a></h2>
         <p>Compare the same content with different contrast, clear space and logo sizes.</p>
         <div id="compare" class="row" role="group" aria-label="Scanability comparison" hidden>
           <button value="before">Before</button><button value="after">After</button>
@@ -363,7 +365,7 @@ const result = renderStyledQrSvg("${GalleryPayloads.projectUrl}", options)</code
 
     <section>
       <div class="split">
-        <h2>Made with Dalma QR</h2>
+        <h2 id="made-with-dalma-qr">Made with Dalma QR<a class="heading-anchor" href="#made-with-dalma-qr" aria-label="Link to this section">#</a></h2>
         <a class="btn" href="gallery.html">View all ${GalleryCatalog.recipes.size} examples</a>
       </div>
       <div class="tiles">
@@ -424,16 +426,16 @@ const result = renderStyledQrSvg("${GalleryPayloads.projectUrl}", options)</code
       </div>
     </section>
     <section class="features">
-      <h2>Built for developers.</h2>
+      <h2 id="built-for-developers">Built for developers.<a class="heading-anchor" href="#built-for-developers" aria-label="Link to this section">#</a></h2>
       <div>
-        <div><h3>One shared engine</h3><p>Use the same styling model across Android, iOS and the web.</p></div>
-        <div><h3>Local processing</h3><p>Generate codes in your app or browser without uploading the content.</p></div>
-        <div><h3>SVG and PNG</h3><p>Keep artwork scalable or export a bitmap with whole pixels per module.</p></div>
-        <div><h3>Open source</h3><p>Inspect the renderer and tests on <a href="https://github.com/EugenePonomarev/styled-qr-kmp">GitHub ↗</a>.</p></div>
+        <div><h3 id="one-shared-engine">One shared engine<a class="heading-anchor" href="#one-shared-engine" aria-label="Link to this section">#</a></h3><p>Use the same styling model across Android, iOS and the web.</p></div>
+        <div><h3 id="local-processing">Local processing<a class="heading-anchor" href="#local-processing" aria-label="Link to this section">#</a></h3><p>Generate codes in your app or browser without uploading the content.</p></div>
+        <div><h3 id="svg-and-png">SVG and PNG<a class="heading-anchor" href="#svg-and-png" aria-label="Link to this section">#</a></h3><p>Keep artwork scalable or export a bitmap with whole pixels per module.</p></div>
+        <div><h3 id="open-source">Open source<a class="heading-anchor" href="#open-source" aria-label="Link to this section">#</a></h3><p>Inspect the renderer and tests on <a href="https://github.com/EugenePonomarev/styled-qr-kmp">GitHub ↗</a>.</p></div>
       </div>
     </section>
     <section class="end">
-      <h2>Every spot in its place.</h2>
+      <h2 id="every-spot-in-its-place">Every spot in its place.<a class="heading-anchor" href="#every-spot-in-its-place" aria-label="Link to this section">#</a></h2>
       <div class="row"><a class="btn primary" href="playground.html">Open QR Builder</a>
         <a class="btn" href="getting-started.html">Read the documentation</a>
       </div>
@@ -489,7 +491,7 @@ private fun galleryContent(): String = """
 
     <section class="section reveal" id="compare-section" style="--hue:#0b3a82">
       <div class="dalma-card compare">
-        <h3>Same payload, two module shapes</h3>
+        <h3 id="same-payload-two-module-shapes">Same payload, two module shapes<a class="heading-anchor" href="#same-payload-two-module-shapes" aria-label="Link to this section">#</a></h3>
         <p>Both codes encode the project URL at version 20 (97 × 97, ECC H). Drag the divider to compare square modules against circular modules with branded finders — then scan either side.</p>
         <div class="compare-stage" id="compare-stage">
           <div class="layer" id="cmp-a"></div>
@@ -589,7 +591,7 @@ private fun gettingStartedContent(version: String): String = """
         Choose your platform, add the library and start with a shared theme.
       </p>
       <p class="version-note">
-        Examples use published version ${escapeHtml(version)}.
+        Examples use published version <a href="https://github.com/EugenePonomarev/styled-qr-kmp/releases/tag/${escapeHtml(version)}">${escapeHtml(version)}</a>.
       </p>
       <nav class="page-nav" aria-label="Choose a platform">
         <a href="#android">Android &amp; Kotlin</a>
@@ -601,12 +603,12 @@ private fun gettingStartedContent(version: String): String = """
     <section class="prose docs-content">
       <div class="docs-section">
         <p class="eyebrow">01 / ANDROID &amp; KOTLIN</p>
-        <h2 id="android">Add the shared engine.</h2>
+        <h2 id="android">Add the shared engine.<a class="heading-anchor" href="#android" aria-label="Link to this section">#</a></h2>
         <p>
           Add JitPack to the dependency repositories in
           <code>settings.gradle.kts</code>:
         </p>
-        <pre><code>dependencyResolutionManagement {
+        <pre data-language="kts"><code>dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
@@ -615,14 +617,14 @@ private fun gettingStartedContent(version: String): String = """
 }</code></pre>
 
         <p>Add the core module to your application:</p>
-        <pre><code>dependencies {
+        <pre data-language="kts"><code>dependencies {
     implementation(
         "com.github.EugenePonomarev.styled-qr-kmp:qrcode-core:${escapeHtml(version)}"
     )
 }</code></pre>
 
         <p>Encode text, choose a theme and render an SVG:</p>
-        <pre><code>import io.github.eugeneponomarev.styledqr.core.QrCodeGenerator
+        <pre data-language="kotlin"><code>import io.github.eugeneponomarev.styledqr.core.QrCodeGenerator
 import io.github.eugeneponomarev.styledqr.render.SvgQrRenderer
 import io.github.eugeneponomarev.styledqr.theme.QrThemes
 
@@ -640,13 +642,13 @@ val svg = SvgQrRenderer.render(qrCode, style)</code></pre>
 
       <div class="docs-section">
         <p class="eyebrow">02 / iOS</p>
-        <h2 id="ios">Render a native image.</h2>
+        <h2 id="ios">Render a native image.<a class="heading-anchor" href="#ios" aria-label="Link to this section">#</a></h2>
         <p>
           Download <code>StyledQrKmp.xcframework.zip</code> from a GitHub
           Release. Add the extracted framework to your Xcode target and
           import <code>StyledQrKmp</code>.
         </p>
-        <pre><code>import UIKit
+        <pre data-language="swift"><code>import UIKit
 import StyledQrKmp
 
 let renderer = StyledQrImageRenderer()
@@ -668,12 +670,12 @@ let image = renderer.render(
 
       <div class="docs-section">
         <p class="eyebrow">03 / WEB</p>
-        <h2 id="web">Generate SVG in the browser.</h2>
+        <h2 id="web">Generate SVG in the browser.<a class="heading-anchor" href="#web" aria-label="Link to this section">#</a></h2>
         <p>Install the published ES module:</p>
-        <pre><code>npm install styled-qr-kmp-web@${escapeHtml(version)}</code></pre>
+        <pre data-language="bash"><code>npm install styled-qr-kmp-web@${escapeHtml(version)}</code></pre>
 
         <p>Create options and render a themed QR:</p>
-        <pre><code>import {
+        <pre data-language="js"><code>import {
   StyledQrOptions,
   renderStyledQrSvg,
 } from "styled-qr-kmp-web";
@@ -701,14 +703,14 @@ if (result.svg != null) {
             Web quick start
           </a>.
         </p>
-        <h3 id="web-png">Export a PNG in the browser</h3>
+        <h3 id="web-png">Export a PNG in the browser<a class="heading-anchor" href="#web-png" aria-label="Link to this section">#</a></h3>
         <p>
           Use SVG when the graphic needs to scale. For a fixed-size bitmap,
           run this example in a browser ES module with Canvas 2D support.
           The image is 512 × 512 pixels. Integer sizing keeps each QR module
           on whole pixels and leaves any extra space around the code.
         </p>
-        <pre><code>import {
+        <pre data-language="js"><code>import {
   StyledQrOptions,
   StyledQrExportOptions,
   renderStyledQrPng,
@@ -743,7 +745,7 @@ if (png.dataUri != null) {
     <section class="docs-next">
       <div>
         <p class="eyebrow">NEXT STEP</p>
-        <h2>Make it yours.</h2>
+        <h2 id="make-it-yours">Make it yours.<a class="heading-anchor" href="#make-it-yours" aria-label="Link to this section">#</a></h2>
         <p>Explore themes and styling examples, then test the final image.</p>
       </div>
       <div class="actions">
@@ -772,7 +774,7 @@ private fun safetyContent(): String = """
     <section class="prose docs-content">
       <div class="docs-section">
         <p class="eyebrow">01 / COLOUR &amp; SPACING</p>
-        <h2 id="contrast">Keep the code clear.</h2>
+        <h2 id="contrast">Keep the code clear.<a class="heading-anchor" href="#contrast" aria-label="Link to this section">#</a></h2>
         <p>
           Use a light background, a visibly darker foreground and a quiet zone
           of at least four modules. Ordinary solid foreground colours are not
@@ -790,7 +792,7 @@ private fun safetyContent(): String = """
 
       <div class="docs-section">
         <p class="eyebrow">02 / STRUCTURE</p>
-        <h2 id="patterns">Preserve the important patterns.</h2>
+        <h2 id="patterns">Preserve the important patterns.<a class="heading-anchor" href="#patterns" aria-label="Link to this section">#</a></h2>
         <p>
           Function patterns help scanners locate and interpret the code.
           Use <code>QrFunctionPatternStyle.PreserveAll</code> when you want
@@ -800,7 +802,7 @@ private fun safetyContent(): String = """
 
       <div class="docs-section">
         <p class="eyebrow">03 / CENTRE LOGOS</p>
-        <h2 id="logos">Give your logo a safe space.</h2>
+        <h2 id="logos">Give your logo a safe space.<a class="heading-anchor" href="#logos" aria-label="Link to this section">#</a></h2>
         <p>
           Logo placement is aligned to whole modules. The library rejects
           placements that overlap mandatory QR patterns or exceed its
@@ -814,7 +816,7 @@ private fun safetyContent(): String = """
 
       <div class="docs-section">
         <p class="eyebrow">04 / REAL-WORLD CHECKS</p>
-        <h2 id="testing">Scan the final result.</h2>
+        <h2 id="testing">Scan the final result.<a class="heading-anchor" href="#testing" aria-label="Link to this section">#</a></h2>
         <p>
           Validation does not guarantee optical readability in every situation.
           Test the final image at the intended size, on target devices and under
@@ -825,8 +827,8 @@ private fun safetyContent(): String = """
 
     <section class="docs-next">
       <div>
-        <p class="eyebrow">SEE IT IN PRACTICE</p>
-        <h2>Explore the possibilities.</h2>
+        <p class="eyebrow">SEE IT IN PRACTICE<a href="getting-started.html">Documentation →</a></p>
+        <h2 id="explore-the-possibilities">Explore the possibilities.<a class="heading-anchor" href="#explore-the-possibilities" aria-label="Link to this section">#</a></h2>
         <p>See themes, gradients, finder styles and logo examples.</p>
       </div>
       <a class="button" href="gallery.html">Explore the gallery →</a>

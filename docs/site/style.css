@@ -516,3 +516,170 @@ main > .version-note {
     padding: 24px;
   }
 }
+
+/* ==========================================================================
+   Docs UX layer - getting-started.html / safety.html (PR #52)
+   Additive styles only. All colors resolve to Dalma tokens from design.css.
+   If token names differ, adjust this mapping block - nothing else.
+   ========================================================================== */
+
+.page-nav,
+.code-frame,
+h2[id],
+h3[id] {
+  --docs-bg: var(--bg);
+  --docs-surface: var(--surface);
+  --docs-border: var(--border);
+  --docs-text: var(--text);
+  --docs-muted: var(--muted);
+  --docs-accent: var(--accent);
+  --docs-ok: var(--success, var(--accent));
+  --docs-danger: var(--danger, var(--muted));
+}
+
+:root {
+  --docs-sticky-top: 0px; /* synced by docs.mjs when the header is sticky */
+  --docs-nav-h: 3.25rem;  /* synced by docs.mjs to the actual nav height */
+}
+
+/* --- Sticky section nav --------------------------------------------------- */
+
+.page-nav {
+  position: sticky;
+  top: var(--docs-sticky-top);
+  z-index: 40;
+  background: var(--docs-bg);
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--docs-border) transparent;
+}
+
+.page-nav.is-stuck {
+  box-shadow: 0 1px 0 0 var(--docs-border);
+}
+
+.page-nav::-webkit-scrollbar { height: 5px; }
+.page-nav::-webkit-scrollbar-track { background: transparent; }
+.page-nav::-webkit-scrollbar-thumb { background: var(--docs-border); border-radius: 999px; }
+.page-nav::-webkit-scrollbar-thumb:hover { background: var(--docs-muted); }
+
+.page-nav a[aria-current="true"] {
+  color: var(--docs-accent);
+  box-shadow: inset 0 0 0 1px var(--docs-accent);
+  background: color-mix(in srgb, var(--docs-accent) 12%, transparent);
+}
+
+@media (max-width: 640px) {
+  .page-nav {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .page-nav > * { flex: 0 0 auto; }
+}
+
+/* --- Anchored headings ----------------------------------------------------- */
+
+h2[id],
+h3[id] {
+  scroll-margin-top: calc(var(--docs-sticky-top) + var(--docs-nav-h) + 12px);
+}
+
+.heading-anchor {
+  margin-inline-start: 0.4em;
+  font-size: 0.7em;
+  font-weight: 400;
+  vertical-align: middle;
+  text-decoration: none;
+  color: var(--docs-muted);
+  opacity: 0;
+  transition: opacity 120ms ease, color 120ms ease;
+}
+
+h2:hover .heading-anchor,
+h3:hover .heading-anchor,
+.heading-anchor:focus-visible { opacity: 1; }
+
+.heading-anchor:hover { color: var(--docs-accent); }
+
+.heading-anchor:focus-visible {
+  outline: 2px solid var(--docs-accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+@media (hover: none) {
+  .heading-anchor { opacity: 0.5; }
+}
+
+/* --- Code blocks: language tag + copy button -------------------------------- */
+
+.code-frame { position: relative; max-width: 100%; }
+
+.code-frame > pre {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--docs-border) transparent;
+}
+.code-frame > pre::-webkit-scrollbar { height: 8px; }
+.code-frame > pre::-webkit-scrollbar-track { background: transparent; }
+.code-frame > pre::-webkit-scrollbar-thumb { background: var(--docs-border); border-radius: 999px; }
+.code-frame > pre::-webkit-scrollbar-thumb:hover { background: var(--docs-muted); }
+
+.code-tools {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.code-lang,
+.code-copy {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 0.6875rem;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--docs-border);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--docs-surface);
+  color: var(--docs-muted);
+}
+
+.code-lang { text-transform: uppercase; user-select: none; }
+
+.code-copy {
+  cursor: pointer;
+  color: var(--docs-text);
+  transition: color 120ms ease, border-color 120ms ease;
+}
+.code-copy:hover { color: var(--docs-accent); border-color: var(--docs-accent); }
+.code-copy:focus-visible { outline: 2px solid var(--docs-accent); outline-offset: 2px; }
+.code-copy:active { transform: translateY(1px); }
+.code-copy.is-copied { color: var(--docs-ok); border-color: var(--docs-ok); }
+.code-copy.is-failed { color: var(--docs-danger); border-color: var(--docs-danger); }
+
+@media (max-width: 400px) {
+  .code-tools { top: 0.375rem; right: 0.375rem; gap: 0.25rem; }
+  .code-lang, .code-copy { padding: 0.3rem 0.45rem; }
+}
+
+/* --- Screen-reader live region ---------------------------------------------- */
+
+.docs-live {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0; border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-copy, .heading-anchor { transition: none; }
+}

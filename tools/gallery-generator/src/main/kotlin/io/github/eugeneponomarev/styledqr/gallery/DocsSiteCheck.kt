@@ -171,6 +171,19 @@ internal fun checkDocsSite(siteDirectory: Path) {
                 "${SITE_PAGES.size} pages, " +
                 "${GalleryCatalog.recipes.size} gallery cases.",
     )
+
+    // Docs UX layer wiring (PR #52)
+    for (uxPage in listOf("getting-started.html", "safety.html")) {
+        val uxHtml = java.io.File(siteDirectory.toString(), uxPage).readText()
+        val uxProblems = docsUxViolations(uxPage, uxHtml)
+        if (uxProblems.isNotEmpty()) {
+            throw IllegalArgumentException(uxProblems.joinToString("; "))
+        }
+    }
+    val uxSafety = java.io.File(siteDirectory.toString(), "safety.html").readText()
+    if ("Documentation →" !in uxSafety) {
+        throw IllegalArgumentException("safety.html: docs-next is missing the Documentation link")
+    }
 }
 
 fun main(args: Array<String>) {
@@ -179,4 +192,36 @@ fun main(args: Array<String>) {
     }
 
     checkDocsSite(Path.of(args[0]))
+}
+// === Docs UX layer checks (PR #52) ===
+private val docsUxPreTag = Regex("""<pre\b[^>]*>""")
+private val docsUxLangAttr = Regex("""\bdata-language="([^"]*)"""")
+private val docsUxHeadingTag = Regex("""<h([23])\b[^>]*>""")
+private val docsUxIdAttr = Regex("""\bid="([^"]+)"""")
+private val docsUxScript = Regex("""<script\b[^>]*\btype="module"[^>]*\bsrc="playground/docs\.mjs"[^>]*>""")
+private val docsUxAnchored = Regex("""<(h[23])\s+[^>]*\bid="([^"]+)"[^>]*>(.*?)</\1>""", RegexOption.DOT_MATCHES_ALL)
+private val docsUxVersionNote = Regex("""<p class="version-note">.*?</p>""", RegexOption.DOT_MATCHES_ALL)
+
+internal fun docsUxViolations(page: String, html: String): List<String> = buildList {
+    val allowed = setOf("kotlin", "kts", "swift", "js", "bash")
+    docsUxPreTag.findAll(html).forEachIndexed { i, m ->
+        val lang = docsUxLangAttr.find(m.value)?.groupValues?.get(1)
+        when {
+            lang == null -> add("$page: <pre> #${i + 1} is missing data-language")
+            lang !in allowed -> add("$page: <pre> #${i + 1} has unsupported data-language '$lang'")
+        }
+    }
+    val ids = mutableSetOf<String>()
+    docsUxHeadingTag.findAll(html).forEach { m ->
+        val id = docsUxIdAttr.find(m.value)?.groupValues?.get(1)
+        if (id == null) add("$page: <h${m.groupValues[1]}> is missing id")
+        else if (!ids.add(id)) add("$page: duplicate heading id '$id'")
+    }
+    docsUxAnchored.findAll(html).forEach { m ->
+        if ("heading-anchor" !in m.groupValues[3]) add("$page: heading '#${m.groupValues[2]}' is missing an anchor link")
+    }
+    if (!docsUxScript.containsMatchIn(html)) add("$page: playground/docs.mjs is not attached")
+    docsUxVersionNote.find(html)?.let {
+        if ("/releases/tag/" !in it.value) add("$page: version-note does not link to a release tag")
+    }
 }
