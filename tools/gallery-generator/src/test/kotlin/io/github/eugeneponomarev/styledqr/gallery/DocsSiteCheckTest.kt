@@ -194,4 +194,63 @@ class DocsSiteCheckTest {
         val html = validDocsPage + """<p class="version-note">Version 1.2.3</p>"""
         assertTrue(docsUxViolations("page.html", html).any { "version-note does not link to a release tag" in it })
     }
+
+    @Test
+    fun gluedEyebrowIsReported() {
+        val html = validDocsPage + """<p class="eyebrow">Safety<h1>Getting started</h1>"""
+        assertTrue(docsUxViolations("page.html", html).any { "eyebrow" in it })
+    }
+
+    @Test
+    fun cleanEyebrowPasses() {
+        val html = validDocsPage + """<p class="eyebrow">Safety</p>"""
+        assertTrue(docsUxViolations("page.html", html).isEmpty())
+    }
+
+    @Test
+    fun headingsOutsideDocsContentAreNotRequiredToHaveIds() {
+        val html = """
+            <div class="docs-content">
+            <h2 id="setup">Setup<a class="heading-anchor" href="#setup" aria-label="Link to this section">#</a></h2>
+            <pre data-language="kotlin"><code>val x = 1</code></pre>
+            </div>
+            <h2>Ready to build?</h2>
+            <script type="module" src="playground/docs.mjs"></script>
+        """.trimIndent()
+        assertTrue(docsUxViolations("page.html", html).isEmpty())
+    }
+
+    private val validGettingStarted = """
+        <p class="version-note">Version <a href="https://github.com/EugenePonomarev/styled-qr-kmp/releases/tag/0.5.5">0.5.5</a>.</p>
+        <pre data-language="kts"><code>implementation("com.github.EugenePonomarev.styled-qr-kmp:qrcode-core:0.5.5")</code></pre>
+        <pre data-language="kts"><code>implementation("com.github.EugenePonomarev.styled-qr-kmp:qrcode-android-view:0.5.5")</code></pre>
+        <pre data-language="kts"><code>implementation("com.github.EugenePonomarev.styled-qr-kmp:qrcode-compose:0.5.5")</code></pre>
+        <details><summary>Install with CocoaPods</summary>
+        <pre data-language="ruby"><code>pod "StyledQrKmp", :podspec => "https://raw.githubusercontent.com/EugenePonomarev/styled-qr-kmp/0.5.5/StyledQrKmp.podspec"</code></pre>
+        </details>
+    """.trimIndent()
+
+    @Test
+    fun missingComposeModuleIsReported() {
+        val html = validGettingStarted.replace("qrcode-compose", "qrcode-core")
+        assertTrue(gettingStartedContentViolations(html).any { "missing Android module choice" in it })
+    }
+
+    @Test
+    fun missingCocoaPodsIsReported() {
+        val html = validGettingStarted.replace("<details>", "").replace("StyledQrKmp.podspec", "")
+        assertTrue(gettingStartedContentViolations(html).any { "missing CocoaPods alternative" in it })
+    }
+
+    @Test
+    fun rubyLanguageIsAccepted() {
+        val html = validDocsPage + """<pre data-language="ruby"><code>pod "StyledQrKmp"</code></pre>"""
+        assertTrue(docsUxViolations("page.html", html).none { "unsupported" in it })
+    }
+
+    @Test
+    fun versionDriftIsReported() {
+        val html = validGettingStarted.replace("qrcode-core:0.5.5", "qrcode-core:0.0.1")
+        assertTrue(gettingStartedContentViolations(html).any { "version drift" in it })
+    }
 }
