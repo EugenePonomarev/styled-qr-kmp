@@ -128,4 +128,70 @@ class DocsSiteCheckTest {
             temporaryDirectory.toFile().deleteRecursively()
         }
     }
+    // === Docs UX layer tests (PR #52) ===
+    private val validDocsPage = """
+        <nav class="page-nav"><a href="#setup">Setup</a><a href="#usage">Usage</a></nav>
+        <h2 id="setup">Setup<a class="heading-anchor" href="#setup" aria-label="Link to this section">#</a></h2>
+        <pre data-language="kts"><code>implementation("io.github.eugeneponomarev:styled-qr-kmp:1.2.3")</code></pre>
+        <h3 id="usage">Usage<a class="heading-anchor" href="#usage" aria-label="Link to this section">#</a></h3>
+        <pre data-language="kotlin"><code>val qr = StyledQr()</code></pre>
+        <script type="module" src="playground/docs.mjs"></script>
+    """.trimIndent()
+
+    @Test
+    fun validDocsPageHasNoUxViolations() {
+        assertTrue(docsUxViolations("page.html", validDocsPage).isEmpty())
+    }
+
+    @Test
+    fun preWithoutLanguageIsReported() {
+        val html = validDocsPage.replace("""<pre data-language="kts">""", "<pre>")
+        assertTrue(docsUxViolations("page.html", html).any { "missing data-language" in it })
+    }
+
+    @Test
+    fun unsupportedLanguageIsReported() {
+        val html = validDocsPage.replace("""data-language="kts"""", """data-language="python"""")
+        assertTrue(docsUxViolations("page.html", html).any { "unsupported data-language 'python'" in it })
+    }
+
+    @Test
+    fun headingWithoutIdIsReported() {
+        val html = validDocsPage.replace("""<h2 id="setup">""", "<h2>")
+        assertTrue(docsUxViolations("page.html", html).any { "<h2> is missing id" in it })
+    }
+
+    @Test
+    fun duplicateHeadingIdsAreReported() {
+        val html = validDocsPage.replace("""<h3 id="usage">""", """<h3 id="setup">""")
+        assertTrue(docsUxViolations("page.html", html).any { "duplicate heading id 'setup'" in it })
+    }
+
+    @Test
+    fun missingDocsModuleIsReported() {
+        val html = validDocsPage.replace("""<script type="module" src="playground/docs.mjs"></script>""", "")
+        assertTrue(docsUxViolations("page.html", html).any { "docs.mjs is not attached" in it })
+    }
+
+    @Test
+    fun missingHeadingAnchorIsReported() {
+        val html = validDocsPage.replace(
+            """<a class="heading-anchor" href="#usage" aria-label="Link to this section">#</a>""",
+            "",
+        )
+        assertTrue(docsUxViolations("page.html", html).any { "heading '#usage' is missing an anchor link" in it })
+    }
+
+    @Test
+    fun versionNoteWithReleaseLinkPasses() {
+        val html = validDocsPage +
+            """<p class="version-note">Version <a href="https://github.com/EugenePonomarev/styled-qr-kmp/releases/tag/v1.2.3"><code>1.2.3</code></a></p>"""
+        assertTrue(docsUxViolations("page.html", html).isEmpty())
+    }
+
+    @Test
+    fun versionNoteWithoutReleaseLinkIsReported() {
+        val html = validDocsPage + """<p class="version-note">Version 1.2.3</p>"""
+        assertTrue(docsUxViolations("page.html", html).any { "version-note does not link to a release tag" in it })
+    }
 }
