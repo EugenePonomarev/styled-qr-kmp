@@ -124,32 +124,20 @@ async function copyText(text) {
 
 async function enhanceHighlight(blocks) {
   if (!blocks.length) return;
-  let mod;
   try {
-    mod = await import("./highlight.mjs");
+    const { highlightExample } = await import("./highlight.mjs");
+    if (typeof highlightExample !== "function") return;
+    const platformByLanguage = { kotlin: "android", kts: "android", swift: "ios", js: "web" };
+    for (const { pre, code, lang } of blocks) {
+      const platform = platformByLanguage[lang];
+      if (!platform) continue; // bash and unknown languages stay plain
+      try {
+        highlightExample(code, platform);
+        pre.setAttribute("data-highlighted", "");
+      } catch { /* keep this block as plain text */ }
+    }
   } catch {
-    return; // offline / file:// / missing module - plain text stays fully usable
-  }
-  const api = mod && typeof mod === "object" ? mod : {};
-  const highlight =
-    typeof api.highlight === "function" ? api.highlight :
-    typeof api.default === "function" ? api.default :
-    api.default && typeof api.default.highlight === "function" ? api.default.highlight : null;
-  const highlightElement =
-    typeof api.highlightElement === "function" ? api.highlightElement :
-    api.default && typeof api.default.highlightElement === "function" ? api.default.highlightElement : null;
-  if (!highlight && !highlightElement) return;
-
-  for (const { pre, code, raw, lang } of blocks) {
-    try {
-      if (highlight) {
-        const html = highlight(raw, lang);
-        if (typeof html === "string" && html.length) code.innerHTML = html;
-      } else {
-        highlightElement(code, lang);
-      }
-      pre.setAttribute("data-highlighted", "");
-    } catch { /* keep this block as plain text */ }
+    /* import failed - plain text stays fully usable */
   }
 }
 

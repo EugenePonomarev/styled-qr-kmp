@@ -172,18 +172,19 @@ internal fun checkDocsSite(siteDirectory: Path) {
                 "${GalleryCatalog.recipes.size} gallery cases.",
     )
 
-    // Docs UX layer wiring (PR #52)
+    // Docs UX layer wiring (PR #54)
     for (uxPage in listOf("getting-started.html", "safety.html")) {
-        val uxHtml = java.io.File(siteDirectory.toString(), uxPage).readText()
+        val uxHtml = Files.readString(siteDirectory.resolve(uxPage))
         val uxProblems = docsUxViolations(uxPage, uxHtml)
-        if (uxProblems.isNotEmpty()) {
-            throw IllegalArgumentException(uxProblems.joinToString("; "))
-        }
+        if (uxProblems.isNotEmpty()) { throw IllegalArgumentException(uxProblems.joinToString("; ")) }
     }
-    val uxSafety = java.io.File(siteDirectory.toString(), "safety.html").readText()
-    if ("Documentation →" !in uxSafety) {
-        throw IllegalArgumentException("safety.html: docs-next is missing the Documentation link")
-    }
+    val uxGettingStarted = Files.readString(siteDirectory.resolve("getting-started.html"))
+    val uxContentProblems = gettingStartedContentViolations(uxGettingStarted)
+    if (uxContentProblems.isNotEmpty()) { throw IllegalArgumentException(uxContentProblems.joinToString("; ")) }
+    val uxSafety = Files.readString(siteDirectory.resolve("safety.html"))
+    val uxDocButton = Regex("""<a\b[^>]*button-secondary[^>]*getting-started\.html[^>]*>Documentation""").containsMatchIn(uxSafety) ||
+        Regex("""<a\b[^>]*getting-started\.html[^>]*button-secondary[^>]*>Documentation""").containsMatchIn(uxSafety)
+    if (!uxDocButton) { throw IllegalArgumentException("safety.html: missing button-secondary Documentation link") }
 }
 
 fun main(args: Array<String>) {
@@ -193,7 +194,8 @@ fun main(args: Array<String>) {
 
     checkDocsSite(Path.of(args[0]))
 }
-// === Docs UX layer checks (PR #52) ===
+
+// === Docs UX layer checks (PR #54) ===
 private val docsUxPreTag = Regex("""<pre\b[^>]*>""")
 private val docsUxLangAttr = Regex("""\bdata-language="([^"]*)"""")
 private val docsUxHeadingTag = Regex("""<h([23])\b[^>]*>""")
@@ -201,9 +203,27 @@ private val docsUxIdAttr = Regex("""\bid="([^"]+)"""")
 private val docsUxScript = Regex("""<script\b[^>]*\btype="module"[^>]*\bsrc="playground/docs\.mjs"[^>]*>""")
 private val docsUxAnchored = Regex("""<(h[23])\s+[^>]*\bid="([^"]+)"[^>]*>(.*?)</\1>""", RegexOption.DOT_MATCHES_ALL)
 private val docsUxVersionNote = Regex("""<p class="version-note">.*?</p>""", RegexOption.DOT_MATCHES_ALL)
+private val docsUxEyebrow = Regex("""<p class="eyebrow">[^<]*</p>""")
+
+private fun docsContentRegion(html: String): String? {
+    val open = Regex("""<(\w+)\b[^>]*\bclass="[^"]*\bdocs-content\b[^"]*"[^>]*>""").find(html) ?: return null
+    val tagName = open.groupValues[1]
+    val start = open.range.last + 1
+    var depth = 1
+    val tagRx = Regex("""<(/?)$tagName\b[^>]*>""")
+    for (m in tagRx.findAll(html, start)) {
+        if (m.groupValues[1] == "/") {
+            depth--
+            if (depth == 0) return html.substring(start, m.range.first)
+        } else {
+            depth++
+        }
+    }
+    return null
+}
 
 internal fun docsUxViolations(page: String, html: String): List<String> = buildList {
-    val allowed = setOf("kotlin", "kts", "swift", "js", "bash")
+    val allowed = setOf("kotlin", "kts", "swift", "js", "bash", "ruby")
     docsUxPreTag.findAll(html).forEachIndexed { i, m ->
         val lang = docsUxLangAttr.find(m.value)?.groupValues?.get(1)
         when {
@@ -211,17 +231,38 @@ internal fun docsUxViolations(page: String, html: String): List<String> = buildL
             lang !in allowed -> add("$page: <pre> #${i + 1} has unsupported data-language '$lang'")
         }
     }
+    val content = docsContentRegion(html) ?: html
     val ids = mutableSetOf<String>()
-    docsUxHeadingTag.findAll(html).forEach { m ->
+    docsUxHeadingTag.findAll(content).forEach { m ->
         val id = docsUxIdAttr.find(m.value)?.groupValues?.get(1)
         if (id == null) add("$page: <h${m.groupValues[1]}> is missing id")
         else if (!ids.add(id)) add("$page: duplicate heading id '$id'")
     }
-    docsUxAnchored.findAll(html).forEach { m ->
+    docsUxAnchored.findAll(content).forEach { m ->
         if ("heading-anchor" !in m.groupValues[3]) add("$page: heading '#${m.groupValues[2]}' is missing an anchor link")
     }
     if (!docsUxScript.containsMatchIn(html)) add("$page: playground/docs.mjs is not attached")
     docsUxVersionNote.find(html)?.let {
         if ("/releases/tag/" !in it.value) add("$page: version-note does not link to a release tag")
+    }
+    if (html.contains("class=\"eyebrow\"") && !docsUxEyebrow.containsMatchIn(html)) {
+        add("$page: eyebrow is glued/malformed")
+    }
+}
+
+internal fun gettingStartedContentViolations(html: String): List<String> = buildList {
+    val artifacts = Regex("""com\.github\.EugenePonomarev\.styled-qr-kmp:qrcode-(core|android-view|compose):""")
+        .findAll(html).map { it.groupValues[1] }.toSet()
+    if (artifacts != setOf("core", "android-view", "compose")) {
+        add("getting-started.html: missing Android module choice")
+    }
+    if (!html.contains("<details") || !html.contains("StyledQrKmp.podspec")) {
+        add("getting-started.html: missing CocoaPods alternative")
+    }
+    val tag = Regex("""releases/tag/([^"]+)""").find(html)?.groupValues?.get(1)
+    if (tag != null) {
+        val versions = Regex(""":qrcode-(?:core|android-view|compose):([^"]+)""").findAll(html).map { it.groupValues[1] } +
+            Regex("""/styled-qr-kmp/([^/]+)/StyledQrKmp\.podspec""").findAll(html).map { it.groupValues[1] }
+        if (versions.any { it != tag }) add("getting-started.html: version drift")
     }
 }

@@ -1491,3 +1491,37 @@ await writeFile(
 console.log("Generated Swift fixture: PASS");
   console.log("Generated Kotlin fixture: PASS");
 }
+
+{
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const { fileURLToPath, pathToFileURL } = await import("node:url");
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const root = path.resolve(here, "..", "..");
+  const highlightPath = path.join(root, "docs", "site", "playground", "highlight.mjs");
+  const docsPath = path.join(root, "docs", "site", "playground", "docs.mjs");
+  const mod = await import(pathToFileURL(highlightPath).href);
+
+  // highlightExample mutates a DOM element: (codeElement, platform) => void
+  if (typeof mod.highlightExample !== "function" || mod.highlightExample.length !== 2) {
+    throw new Error("contract: highlight.mjs must export highlightExample(codeElement, platform)");
+  }
+  if (typeof mod.tokenizeExample !== "function") {
+    throw new Error("contract: highlight.mjs must export tokenizeExample(source, platform)");
+  }
+  const samples = { android: 'val name = "qr"', ios: 'let name = "qr"', web: 'const name = "qr";' };
+  for (const platform of ["android", "ios", "web"]) {
+    const tokens = mod.tokenizeExample(samples[platform], platform);
+    if (tokens == null || (Array.isArray(tokens) && tokens.length === 0)) {
+      throw new Error("contract: tokenizeExample must produce tokens for " + platform);
+    }
+  }
+  const docsSrc = fs.readFileSync(docsPath, "utf8");
+  if (!docsSrc.includes("highlightExample(code, platform)")) {
+    throw new Error("contract: docs.mjs must call highlightExample(code, platform) with the element");
+  }
+  for (const platform of ["android", "ios", "web"]) {
+    if (!docsSrc.includes(platform)) throw new Error("contract: docs.mjs must map to platform " + platform);
+  }
+  console.log("docs.mjs <-> highlightExample contract: OK");
+}
