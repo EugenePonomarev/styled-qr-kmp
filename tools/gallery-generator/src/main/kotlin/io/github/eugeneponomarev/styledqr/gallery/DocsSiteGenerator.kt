@@ -569,6 +569,12 @@ private fun galleryContent(): String = """
 
     <div class="toasts" id="toasts" aria-live="polite"></div>
 
+    <script>
+      window.addEventListener("load", () => {
+        if (document.body.dataset.gallery) return;
+        document.getElementById("count").textContent = "Unable to load the gallery engine. Reload the page.";
+      }, { once: true });
+    </script>
     <script type="module">
       import { initGallery } from "./playground/gallery.mjs";
       initGallery(document);

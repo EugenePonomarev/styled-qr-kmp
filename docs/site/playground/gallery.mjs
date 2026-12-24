@@ -137,6 +137,7 @@ const TITLES = {
 };
 
 export function initGallery(document) {
+  document.body.dataset.gallery = "ready";
   const get = id => document.getElementById(id);
   const dialog = get("spec");
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -192,7 +193,7 @@ export function initGallery(document) {
     if (mats) picture.style.background = `color-mix(in srgb, ${bg} 70%, var(--panel))`;
     const img = document.createElement("img");
     img.decoding = "async";
-    if (entry.encoding.matrixSize >= 57) idle(() => rasterizeTile(entry, img));
+    if (entry.encoding.matrixSize >= 57) rasterOnView(picture, entry, img);
     img.src = file; img.alt = (TITLES[id] ?? entry.caption) + " QR code"; img.width = 240; img.height = 240; img.loading = "lazy";
     const open = document.createElement("button"); open.className = "open"; open.type = "button";
     open.setAttribute("aria-label", "Preview " + (TITLES[id] ?? entry.caption));
@@ -227,6 +228,16 @@ export function initGallery(document) {
       } catch { /* keep the SVG if canvas is unavailable */ }
     };
     image.src = `gallery/${entry.filename}`;
+  }
+  function rasterOnView(el, entry, img) {
+    if (!("IntersectionObserver" in window)) { idle(() => rasterizeTile(entry, img)); return; }
+    const io = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) {
+        io.disconnect();
+        idle(() => rasterizeTile(entry, img));
+      }
+    }, { rootMargin: "200px" });
+    io.observe(el);
   }
   const idle = window.requestIdleCallback || (fn => setTimeout(fn, 250));
 
@@ -270,15 +281,20 @@ export function initGallery(document) {
       specBar.style.transform = "scaleX(1)";
     }
   }
+  const specCache = new Map();
   function renderSpecimen() {
     const theme = themeIds[specIndex];
-    const config = createConfig({ content: PROJECT_URL, themeId: theme, errorCorrection: "H" });
-    const result = web.renderStyledQrSvg(config.content, adapter.style(config));
-    if (result.svg) specSheet.innerHTML = result.svg;
+    let e = specCache.get(theme);
+    if (!e) {
+      const config = createConfig({ content: PROJECT_URL, themeId: theme, errorCorrection: "H" });
+      const svg = web.renderStyledQrSvg(config.content, adapter.style(config)).svg;
+      const m = createChecks(config, adapter, web.analyzeStyledQrScanability)(config.output, false).measurements;
+      e = { svg, meta: m ? `v${m.version} · ${m.matrixModules}×${m.matrixModules}` : "" };
+      specCache.set(theme, e);
+    }
+    if (e.svg) specSheet.innerHTML = e.svg;
     get("spec-name").textContent = THEME_NAME[theme];
-    const report = createChecks(config, adapter, web.analyzeStyledQrScanability)(config.output, false);
-    const m = report.measurements;
-    get("spec-meta").textContent = m ? `v${m.version} · ${m.matrixModules}×${m.matrixModules}` : "";
+    get("spec-meta").textContent = e.meta;
     const dots = get("spec-dots"); dots.replaceChildren();
     themeIds.forEach((t, i) => {
       const d = document.createElement("i");
@@ -287,6 +303,9 @@ export function initGallery(document) {
     });
     restartBar();
   }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopSpec(); else if (!specPaused) startSpec();
+  });
   function specTick() { specIndex = (specIndex + 1) % themeIds.length; renderSpecimen(); }
   function startSpec() { if (!specPaused && !specTimer) specTimer = setInterval(specTick, 2600); }
   function stopSpec() { clearInterval(specTimer); specTimer = null; }
@@ -382,7 +401,9 @@ export function initGallery(document) {
     for (const f of finders) rect(f.x, f.y, f.w, f.h, "#583dd2");
     if (logo) rect(logo.x, logo.y, logo.w, logo.h, "#d97706");
     mat.append(svg);
-    get("anatomy-legend").hidden = false;
+    const legend = get("anatomy-legend");
+    legend.hidden = false;
+    legend.children[2].hidden = !logo;
   }
   function openSpec(id) {
     const entry = cases.get(id); if (!entry || !dialog.showModal) return;
