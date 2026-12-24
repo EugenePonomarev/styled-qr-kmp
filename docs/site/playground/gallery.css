@@ -55,7 +55,7 @@ h1 em { font-style: normal; color: var(--accent); }
 .section-head p { margin: 0; max-width: 320px; color: var(--muted); font-size: .88rem; text-align: right; }
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 38px 24px; }
 .tiles.compact { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 16px; }
-.tile { min-width: 0; contain-intrinsic-size: auto 400px; }
+.tile { min-width: 0; }
 .picture { display: grid; place-items: center; aspect-ratio: 1.12; width: 100%; border-radius: 22px; border: 1px solid var(--line); position: relative; overflow: hidden; transition: box-shadow .2s; }
 .picture img { width: 70%; height: auto; border-radius: 7%; box-shadow: 0 10px 22px #15152b12; transition: transform .2s; }
 .picture:hover img { transform: scale(1.05); }
