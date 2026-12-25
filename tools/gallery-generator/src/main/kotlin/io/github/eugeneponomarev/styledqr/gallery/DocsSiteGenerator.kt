@@ -102,6 +102,7 @@ private val copiedAssets = listOf(
     "playground/config-file.mjs",
     "playground/settings.mjs",
     "playground/presets.mjs",
+    "playground/safety-demo.mjs",
     "playground/module-controls.mjs",
     "playground/finder-controls.mjs",
     "playground/color-controls.mjs",
@@ -834,6 +835,12 @@ private fun safetyContent(): String = """
             <figcaption>Low contrast still renders: the library warns, it does not reject. Scanning may fail.</figcaption></figure>
         </div>
         <a class="text-link" href="playground.html#preset=low-contrast">Try low contrast in QR Builder →</a>
+        <div id="contrast-demo" class="docs-demo" hidden>
+          <label for="demo-fg">Foreground lightness</label>
+          <input type="range" id="demo-fg" min="0" max="100" value="20" aria-describedby="demo-verdict">
+          <img id="demo-qr" alt="Live QR code preview" width="220" height="220">
+          <p id="demo-verdict" role="status" aria-live="polite"></p>
+        </div>
         <div class="docs-compare">
           <figure><img src="safety/quiet-zone-good.svg" alt="QR code with a four-module quiet zone" width="220" height="220" loading="lazy">
             <figcaption>Four modules of clear space — scanners lock on easily.</figcaption></figure>
@@ -911,6 +918,8 @@ if (result.report) console.log(result.report.isRenderable, result.report.warning
         <a class="button button-secondary" href="getting-started.html">Documentation →</a>
       </div>
     </section>
+
+    <script type="module" src="playground/safety-demo.mjs"></script>
 """.trimIndent()
 
 internal fun buildDocsSite(
