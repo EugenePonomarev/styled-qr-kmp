@@ -290,4 +290,10 @@ class DocsSiteCheckTest {
         Files.writeString(page, html.replace("</body>", "<a href=\"playground.html#preset=preserve-all\">x</a></body>"))
         checkDocsSite(site)
     }
+
+    @Test
+    fun missingContrastDemoIsReported() = withSite { site ->
+        val html = Files.readString(site.resolve("safety.html")).replace("id=\"contrast-demo\"", "id=\"x\"")
+        assertTrue(safetyContentViolations(html).any { "contrast demo" in it })
+    }
 }

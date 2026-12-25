@@ -653,3 +653,11 @@ h2:hover .heading-anchor, h3:hover .heading-anchor, .heading-anchor:focus-visibl
 .docs-compare img { width: 100%; height: auto; background: #fff; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
 .docs-compare figcaption { color: var(--muted, var(--ink)); font-size: 0.85rem; margin-top: 8px; }
 @media (max-width: 640px) { .docs-compare { grid-template-columns: 1fr; } }
+
+/* Interactive contrast demo - additive, Dalma tokens */
+.docs-demo { margin-top: 20px; display: grid; gap: 12px; max-width: 320px; }
+.docs-demo img { width: 100%; height: auto; background: #fff; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.docs-demo input[type=range] { width: 100%; accent-color: var(--accent, var(--ink)); }
+.docs-demo label { font-weight: 600; color: var(--ink); }
+#demo-verdict { color: var(--muted, var(--ink)); font-size: 0.9rem; }
+@media (max-width: 640px) { .docs-demo { max-width: 100%; } }

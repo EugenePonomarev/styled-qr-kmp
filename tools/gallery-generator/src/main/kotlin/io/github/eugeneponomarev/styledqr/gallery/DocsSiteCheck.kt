@@ -282,4 +282,6 @@ internal fun safetyContentViolations(html: String): List<String> = buildList {
     if (!html.contains("id=\"scanability\"")) add("safety.html: missing scanability section")
     if (!html.contains("#scanability-report")) add("safety.html: missing Scanability report link")
     if (!html.contains("playground.html#preset=")) add("safety.html: missing open-in-builder preset link")
+    if (!html.contains("id=\"contrast-demo\"")) add("safety.html: missing contrast demo")
+    if (!html.contains("playground/safety-demo.mjs")) add("safety.html: missing safety-demo.mjs script")
 }
