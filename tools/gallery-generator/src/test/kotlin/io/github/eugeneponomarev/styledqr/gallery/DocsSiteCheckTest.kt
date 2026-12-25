@@ -253,4 +253,27 @@ class DocsSiteCheckTest {
         val html = validGettingStarted.replace("qrcode-core:0.5.5", "qrcode-core:0.0.1")
         assertTrue(gettingStartedContentViolations(html).any { "version drift" in it })
     }
+
+    @Test
+    fun safetyPairsAreRendered() = withSite { site ->
+        val page = Files.readString(site.resolve("safety.html"))
+        safetyAssets.forEach { asset ->
+            assertTrue(page.contains("src=\"$asset\""))
+            val svg = Files.readString(site.resolve(asset))
+            assertTrue(svg.startsWith("<svg"))
+            assertTrue(svg.isNotEmpty())
+        }
+    }
+
+    @Test
+    fun missingScanabilityIsReported() = withSite { site ->
+        val html = Files.readString(site.resolve("safety.html")).replace("id=\"scanability\"", "id=\"other\"")
+        assertTrue(safetyContentViolations(html).any { "scanability" in it })
+    }
+
+    @Test
+    fun readmeHasScanabilityAnchor() {
+        val readme = logoInputs.resolve("../..").normalize().resolve("README.md")
+        assertTrue(Files.readString(readme).contains("Scanability report"))
+    }
 }
