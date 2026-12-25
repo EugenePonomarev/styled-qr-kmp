@@ -128,6 +128,19 @@ private const val storyText = "Dalma QR — Every spot in its place. " +
     "Explore the examples at " + GalleryPayloads.projectUrl
 
 internal val playgroundAssets = copiedAssets + homeStyles.map { it.file } + storyFile
+internal val safetyAssets = listOf(
+    "safety/contrast-good.svg",
+    "safety/contrast-low.svg",
+    "safety/quiet-zone-good.svg",
+    "safety/quiet-zone-bad.svg",
+)
+
+private fun safetyStyle(fg: String, zone: Int) =
+    QrStyleConfiguration.fromStyle(QrThemes.Minimal.createStyle()).apply {
+        foregroundHex = fg
+        quietZoneModules = zone
+        moduleShape = QrModuleShape.Square
+    }.build().let { requireNotNull(it.style) { it.error.toString() } }
 internal const val PLAYGROUND_ENTRY = "playground/main.mjs"
 
 private const val LOCAL_PREVIEW_IMPORT =
@@ -792,6 +805,7 @@ private fun safetyContent(): String = """
         <a href="#patterns">Function patterns</a>
         <a href="#logos">Centre logos</a>
         <a href="#testing">Testing</a>
+        <a href="#scanability">Scanability</a>
       </nav>
 
     <section class="prose docs-content">
@@ -810,6 +824,18 @@ private fun safetyContent(): String = """
             darker than an opaque background and have at least a 4.5:1 contrast
             ratio.
           </p>
+        </div>
+        <div class="docs-compare">
+          <figure><img src="safety/contrast-good.svg" alt="QR code with strong contrast" width="220" height="220" loading="lazy">
+            <figcaption>Strong contrast — scans reliably.</figcaption></figure>
+          <figure><img src="safety/contrast-low.svg" alt="QR code with low contrast" width="220" height="220" loading="lazy">
+            <figcaption>Low contrast still renders: the library warns, it does not reject. Scanning may fail.</figcaption></figure>
+        </div>
+        <div class="docs-compare">
+          <figure><img src="safety/quiet-zone-good.svg" alt="QR code with a four-module quiet zone" width="220" height="220" loading="lazy">
+            <figcaption>Four modules of clear space — scanners lock on easily.</figcaption></figure>
+          <figure><img src="safety/quiet-zone-bad.svg" alt="QR code with no quiet zone" width="220" height="220" loading="lazy">
+            <figcaption>No quiet zone: still valid, but scanners need clear space around the code.</figcaption></figure>
         </div>
       </div>
 
@@ -845,6 +871,26 @@ private fun safetyContent(): String = """
           Test the final image at the intended size, on target devices and under
           realistic lighting conditions.
         </p>
+      </div>
+      <div class="docs-section">
+        <p class="eyebrow">05 / PROGRAMMATIC CHECKS</p>
+        <h2 id="scanability">Check before you render.<a class="heading-anchor" href="#scanability" aria-label="Link to this section">#</a></h2>
+        <p>The library can produce a scanability report (errors, warnings, measurements) before rendering.
+           See the <a href="https://github.com/EugenePonomarev/styled-qr-kmp#scanability-report">Scanability report</a> guide.</p>
+        <pre data-language="kotlin"><code>import io.github.eugeneponomarev.styledqr.core.QrCodeGenerator
+import io.github.eugeneponomarev.styledqr.render.QrRasterRenderOptions
+import io.github.eugeneponomarev.styledqr.render.QrStyle
+import io.github.eugeneponomarev.styledqr.render.analyzeScanability
+
+val code = QrCodeGenerator.encodeText("${GalleryPayloads.projectUrl}")
+val report = code.analyzeScanability(QrStyle(), QrRasterRenderOptions(sizePx = 300), logoIsRendered = false)
+report.warnings.forEach { println(it.message) }</code></pre>
+        <pre data-language="js"><code>import { analyzeStyledQrScanability, StyledQrScanabilityOptions, StyledQrExportOptions } from "styled-qr-kmp-web";
+
+const options = new StyledQrScanabilityOptions();
+options.output = new StyledQrExportOptions(300, "fit");
+const result = analyzeStyledQrScanability("${GalleryPayloads.projectUrl}", options);
+if (result.report) console.log(result.report.isRenderable, result.report.warnings);</code></pre>
       </div>
     </section>
 
@@ -1007,6 +1053,16 @@ internal fun buildDocsSite(
         val svg = SvgQrRenderer.render(matrix, preset.style(), "data:image/png;base64,$logo")
             .replace("shape-rendering=\"crispEdges\"", "shape-rendering=\"geometricPrecision\"")
         Files.writeString(output.resolve(preset.file), svg, StandardCharsets.UTF_8)
+    }
+    val safetyOutput = output.resolve("safety")
+    Files.createDirectories(safetyOutput)
+    listOf(
+        "safety/contrast-good.svg" to safetyStyle("#15151b", 4),
+        "safety/contrast-low.svg" to safetyStyle("#9a9aa3", 4),
+        "safety/quiet-zone-good.svg" to safetyStyle("#15151b", 4),
+        "safety/quiet-zone-bad.svg" to safetyStyle("#15151b", 0),
+    ).forEach { (file, style) ->
+        Files.writeString(output.resolve(file), SvgQrRenderer.render(matrix, style), StandardCharsets.UTF_8)
     }
     val story = QrCodeGenerator.encodeText(storyText, QrErrorCorrectionLevel.H)
     Files.writeString(output.resolve(storyFile), SvgQrRenderer.render(story, QrThemes.Minimal.createStyle()))

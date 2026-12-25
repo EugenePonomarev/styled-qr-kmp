@@ -38,6 +38,7 @@ internal fun checkDocsSite(siteDirectory: Path) {
                     "style.css" +
                     PLAYGROUND_ENTRY +
                     playgroundAssets +
+                    safetyAssets +
                     docsWebModules.map { "web/$it" } +
                     "gallery/manifest.json" +
                     GalleryCatalog.recipes.map { "gallery/${it.fileName}" }
@@ -185,6 +186,8 @@ internal fun checkDocsSite(siteDirectory: Path) {
     val uxDocButton = Regex("""<a\b[^>]*button-secondary[^>]*getting-started\.html[^>]*>Documentation""").containsMatchIn(uxSafety) ||
         Regex("""<a\b[^>]*getting-started\.html[^>]*button-secondary[^>]*>Documentation""").containsMatchIn(uxSafety)
     if (!uxDocButton) { throw IllegalArgumentException("safety.html: missing button-secondary Documentation link") }
+    val uxSafetyContent = safetyContentViolations(uxSafety)
+    if (uxSafetyContent.isNotEmpty()) { throw IllegalArgumentException(uxSafetyContent.joinToString("; ")) }
 }
 
 fun main(args: Array<String>) {
@@ -265,4 +268,12 @@ internal fun gettingStartedContentViolations(html: String): List<String> = build
             Regex("""/styled-qr-kmp/([^/]+)/StyledQrKmp\.podspec""").findAll(html).map { it.groupValues[1] }
         if (versions.any { it != tag }) add("getting-started.html: version drift")
     }
+}
+
+internal fun safetyContentViolations(html: String): List<String> = buildList {
+    safetyAssets.forEach { asset ->
+        if (!html.contains("src=\"$asset\"")) add("safety.html: missing example $asset")
+    }
+    if (!html.contains("id=\"scanability\"")) add("safety.html: missing scanability section")
+    if (!html.contains("#scanability-report")) add("safety.html: missing Scanability report link")
 }
