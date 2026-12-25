@@ -1525,3 +1525,20 @@ console.log("Generated Swift fixture: PASS");
   }
   console.log("docs.mjs <-> highlightExample contract: OK");
 }
+
+// --- open-in-builder presets contract (PR D) ---
+{
+  const { PRESETS } = await import("../../build/docs-site/playground/presets.mjs");
+  for (const p of Object.values(PRESETS)) assert.equal(parseSettings(JSON.stringify(p)).version, 1);
+  assert.equal(parseSettings(JSON.stringify(PRESETS["preserve-all"])).style.selected.patterns, "preserve-all");
+  assert.equal(parseSettings(JSON.stringify(PRESETS["quiet-zone-0"])).style.selected.zone, "0");
+  assert.equal(parseSettings(JSON.stringify(PRESETS["low-contrast"])).style.colors.fg, "#9a9aa3");
+  assert.equal(parseSettings(JSON.stringify(PRESETS["logo-safe"])).builtinLogo, "dalma");
+  const safety = await readFile(new URL("../../build/docs-site/safety.html", import.meta.url), "utf8");
+  const names = [...safety.matchAll(/#preset=([a-z0-9-]+)/g)].map(m => m[1]);
+  assert.ok(names.length > 0 && names.every(n => PRESETS[n]));
+  const settingsSrc = await readFile(new URL("../../docs/site/playground/settings.mjs", import.meta.url), "utf8");
+  assert.ok(settingsSrc.includes("#preset=") && settingsSrc.includes("PRESETS"));
+  assert.ok(settingsSrc.includes("#theme=") && settingsSrc.includes("#style=") && settingsSrc.includes("#story"));
+  console.log("open-in-builder presets contract: OK");
+}

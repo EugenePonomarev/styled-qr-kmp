@@ -276,4 +276,18 @@ class DocsSiteCheckTest {
         val readme = logoInputs.resolve("../..").normalize().resolve("README.md")
         assertTrue(Files.readString(readme).contains("Scanability report"))
     }
+
+    @Test
+    fun missingPresetLinkIsReported() = withSite { site ->
+        val html = Files.readString(site.resolve("safety.html")).replace("playground.html#preset=", "playground.html#x=")
+        assertTrue(safetyContentViolations(html).any { "open-in-builder" in it })
+    }
+
+    @Test
+    fun deepLinkFragmentIsNotAnAnchorError() = withSite { site ->
+        val page = site.resolve("safety.html")
+        val html = Files.readString(page)
+        Files.writeString(page, html.replace("</body>", "<a href=\"playground.html#preset=preserve-all\">x</a></body>"))
+        checkDocsSite(site)
+    }
 }

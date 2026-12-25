@@ -1,5 +1,6 @@
 import { dalmaLogo, identifyLogo } from "./logo-controls.mjs";
 import { portable, parseSettings, withSettings, styleHash, readHash } from "./config-file.mjs";
+import { PRESETS } from "./presets.mjs";
 
 async function decodeLogo(uri) {
   const raw = atob(uri.split(",")[1]);
@@ -161,7 +162,20 @@ export function bindSettings(document, snapshot, apply, copy) {
       }
       return;
     }
-    if (!location.hash.startsWith("#style=")) return;
+    if (location.hash.startsWith("#preset=")) {
+      const name = location.hash.slice("#preset=".length);
+      const preset = PRESETS[name];
+      if (!preset) { get("settings-panel").open = true; message("Unknown preset: " + name); return; }
+      try {
+        if (!await restoreSettings(parseSettings(JSON.stringify(preset)), request, false)) return;
+        message("Preset applied: " + name);
+      } catch {
+        if (request !== revision) return;
+        get("settings-panel").open = true;
+        message("Could not apply this preset.");
+      }
+      return;
+    }    if (!location.hash.startsWith("#style=")) return;
     try {
       if (!await restoreSettings(readHash(location.hash), request, false)) return;
       message("Shared style applied.");
@@ -173,7 +187,7 @@ export function bindSettings(document, snapshot, apply, copy) {
   }
   window.addEventListener("hashchange", loadLink);
   queueMicrotask(async () => {
-    const linked = location.hash === "#story" || /^#(style|theme)=/.test(location.hash);
+    const linked = location.hash === "#story" || /^#(style|theme|preset)=/.test(location.hash);
     if (linked) loadLink();
     try {
       const last = localStorage.getItem(key + ":last");

@@ -101,6 +101,7 @@ private val copiedAssets = listOf(
     "playground/state.mjs",
     "playground/config-file.mjs",
     "playground/settings.mjs",
+    "playground/presets.mjs",
     "playground/module-controls.mjs",
     "playground/finder-controls.mjs",
     "playground/color-controls.mjs",
@@ -649,6 +650,7 @@ private fun gettingStartedContent(version: String): String = """
 }</code></pre>
 
         <p>The example below uses qrcode-core.</p>
+        <a class="text-link" href="playground.html#theme=fintech">Open in QR Builder →</a>
         <p>Encode text, choose a theme and render an SVG:</p>
         <pre data-language="kotlin"><code>import io.github.eugeneponomarev.styledqr.core.QrCodeGenerator
 import io.github.eugeneponomarev.styledqr.render.SvgQrRenderer
@@ -831,12 +833,14 @@ private fun safetyContent(): String = """
           <figure><img src="safety/contrast-low.svg" alt="QR code with low contrast" width="220" height="220" loading="lazy">
             <figcaption>Low contrast still renders: the library warns, it does not reject. Scanning may fail.</figcaption></figure>
         </div>
+        <a class="text-link" href="playground.html#preset=low-contrast">Try low contrast in QR Builder →</a>
         <div class="docs-compare">
           <figure><img src="safety/quiet-zone-good.svg" alt="QR code with a four-module quiet zone" width="220" height="220" loading="lazy">
             <figcaption>Four modules of clear space — scanners lock on easily.</figcaption></figure>
           <figure><img src="safety/quiet-zone-bad.svg" alt="QR code with no quiet zone" width="220" height="220" loading="lazy">
             <figcaption>No quiet zone: still valid, but scanners need clear space around the code.</figcaption></figure>
         </div>
+        <a class="text-link" href="playground.html#preset=quiet-zone-0">Try no quiet zone →</a>
       </div>
 
       <div class="docs-section">
@@ -847,6 +851,7 @@ private fun safetyContent(): String = """
           Use <code>QrFunctionPatternStyle.PreserveAll</code> when you want
           non-finder function modules to remain square.
         </p>
+        <a class="text-link" href="playground.html#preset=preserve-all">Try it in QR Builder →</a>
       </div>
 
       <div class="docs-section">
@@ -861,6 +866,7 @@ private fun safetyContent(): String = """
           Use error correction H for logo examples and keep the logo area
           small enough for the selected payload and QR version.
         </p>
+        <a class="text-link" href="playground.html#preset=logo-safe">Try a safe logo →</a>
       </div>
 
       <div class="docs-section">
