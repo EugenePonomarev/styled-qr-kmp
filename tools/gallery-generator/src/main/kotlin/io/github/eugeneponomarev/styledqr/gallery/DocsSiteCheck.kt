@@ -155,7 +155,9 @@ internal fun checkDocsSite(siteDirectory: Path) {
             }
 
             val fragment = uri.fragment
-            if (!fragment.isNullOrEmpty()) {
+            val isBuilderDeepLink = fragment != null &&
+                (fragment == "story" || Regex("^(preset|theme|style)=").containsMatchIn(fragment))
+            if (!fragment.isNullOrEmpty() && !isBuilderDeepLink) {
                 val targetName = root.relativize(target)
                     .toString()
                     .replace('\\', '/')
@@ -268,6 +270,9 @@ internal fun gettingStartedContentViolations(html: String): List<String> = build
             Regex("""/styled-qr-kmp/([^/]+)/StyledQrKmp\.podspec""").findAll(html).map { it.groupValues[1] }
         if (versions.any { it != tag }) add("getting-started.html: version drift")
     }
+    if (!html.contains("playground.html#theme=fintech") && !html.contains("playground.html#preset=")) {
+        add("getting-started.html: missing open-in-builder link")
+    }
 }
 
 internal fun safetyContentViolations(html: String): List<String> = buildList {
@@ -276,4 +281,5 @@ internal fun safetyContentViolations(html: String): List<String> = buildList {
     }
     if (!html.contains("id=\"scanability\"")) add("safety.html: missing scanability section")
     if (!html.contains("#scanability-report")) add("safety.html: missing Scanability report link")
+    if (!html.contains("playground.html#preset=")) add("safety.html: missing open-in-builder preset link")
 }
