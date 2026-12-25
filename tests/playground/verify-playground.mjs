@@ -1542,3 +1542,25 @@ console.log("Generated Swift fixture: PASS");
   assert.ok(settingsSrc.includes("#theme=") && settingsSrc.includes("#style=") && settingsSrc.includes("#story"));
   console.log("open-in-builder presets contract: OK");
 }
+
+// --- interactive contrast demo contract (PR E) ---
+{
+  const fs = await import("node:fs");
+  const demoSrc = fs.readFileSync(new URL("../../docs/site/playground/safety-demo.mjs", import.meta.url), "utf8");
+  for (const needle of ["../web/styled-qr-kmp-qrcode-web.mjs", "renderStyledQrSvg", "analyzeStyledQrScanability", "LOW_CONTRAST", "contrast-demo"]) {
+    assert.ok(demoSrc.includes(needle), "safety-demo.mjs missing " + needle);
+  }
+  const url = "https://eugeneponomarev.github.io/styled-qr-kmp/";
+  const a = new StyledQrScanabilityOptions();
+  a.style.themeId = "minimal"; a.style.backgroundHex = "#ffffff";
+  a.output = new StyledQrExportOptions(220, "integer-modules");
+  a.style.foregroundHex = "#9a9aa3";
+  const low = analyzeStyledQrScanability(url, a);
+  assert.ok(low.report && low.report.warnings.some(w => w.code === "LOW_CONTRAST"), "expected LOW_CONTRAST for light fg");
+  a.style.foregroundHex = "#15151b";
+  const ok = analyzeStyledQrScanability(url, a);
+  assert.ok(ok.report && !ok.report.warnings.some(w => w.code === "LOW_CONTRAST"), "expected no LOW_CONTRAST for dark fg");
+  const safety = fs.readFileSync(new URL("../../build/docs-site/safety.html", import.meta.url), "utf8");
+  assert.ok(safety.includes('id="contrast-demo"') && safety.includes("playground/safety-demo.mjs"));
+  console.log("interactive contrast demo contract: OK");
+}
