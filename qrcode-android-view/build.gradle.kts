@@ -1,11 +1,11 @@
 import org.gradle.api.JavaVersion
-import org.gradle.api.publish.maven.MavenPublication
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.library")
     kotlin("android")
-    id("maven-publish")
+    id("com.vanniktech.maven.publish")
 }
 
 android {
@@ -15,6 +15,12 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
+            // Robolectric resolves Android runtime jars inside the test JVM, outside Gradle.
+            val repoUrl = System.getenv("ROBOLECTRIC_REPO_URL")
+            if (!repoUrl.isNullOrBlank()) {
+                it.systemProperty("robolectric.dependency.repo.url", repoUrl)
+                it.testLogging.exceptionFormat = TestExceptionFormat.FULL
+            }
             it.jvmArgs(
                 "--add-opens=java.base/java.lang=ALL-UNNAMED",
                 "--add-opens=java.base/java.util=ALL-UNNAMED",
@@ -38,12 +44,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    publishing {
-        singleVariant("release") {
-            withSourcesJar()
-        }
-    }
-
     sourceSets.named("test") {
         java.srcDir(layout.buildDirectory.dir("generated/playground-tests"))
     }
@@ -57,12 +57,42 @@ kotlin {
     }
 }
 
-publishing {
-    publications {
-        register<MavenPublication>("release") {
-            afterEvaluate {
-                from(components["release"])
+val isJitPack = System.getenv("JITPACK") == "true"
+
+mavenPublishing {
+    publishToMavenCentral()
+
+    // JitPack и машины без ключа не подписывают — иначе их сборки сломаются
+    if (!isJitPack && providers.gradleProperty("signingInMemoryKey").isPresent) {
+        signAllPublications()
+    }
+
+    coordinates(artifactId = "qrcode-android-view")
+
+    pom {
+        name.set("Styled QR KMP Android View")
+        description.set("Styled QR code Android View for XML layouts and imperative code.")
+        inceptionYear.set("2026")
+        url.set("https://github.com/EugenePonomarev/styled-qr-kmp")
+        licenses {
+            license {
+                name.set("MIT License")
+                url.set("https://opensource.org/license/mit/")
+                distribution.set("repo")
             }
+        }
+        developers {
+            developer {
+                id.set("EugenePonomarev")
+                name.set("Eugene Ponomarev")
+                email.set("eugeneponomarevdev@gmail.com")
+                url.set("https://github.com/EugenePonomarev")
+            }
+        }
+        scm {
+            url.set("https://github.com/EugenePonomarev/styled-qr-kmp")
+            connection.set("scm:git:git://github.com/EugenePonomarev/styled-qr-kmp.git")
+            developerConnection.set("scm:git:ssh://git@github.com/EugenePonomarev/styled-qr-kmp.git")
         }
     }
 }

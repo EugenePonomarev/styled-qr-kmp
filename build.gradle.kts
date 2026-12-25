@@ -1,6 +1,3 @@
-import org.gradle.api.publish.PublishingExtension
-import org.gradle.api.publish.maven.MavenPublication
-
 plugins {
     kotlin("multiplatform") version "2.2.20" apply false
     kotlin("android") version "2.2.20" apply false
@@ -10,6 +7,8 @@ plugins {
     id("org.jetbrains.kotlinx.binary-compatibility-validator") version "0.18.2"
     id("com.android.library") version "8.12.3" apply false
     id("com.android.application") version "8.12.3" apply false
+
+    id("com.vanniktech.maven.publish") version "0.35.0" apply false
 }
 
 apiValidation {
@@ -20,9 +19,17 @@ apiValidation {
     ignoredProjects.add("gallery-generator")
 }
 
-val libraryGroup = providers
-    .gradleProperty("POM_GROUP_ID")
-    .orElse("com.github.EugenePonomarev.styled-qr-kmp")
+// JitPack publishes under com.github.EugenePonomarev.styled-qr-kmp;
+// Maven Central uses the verified io.github.eugeneponomarev namespace.
+val isJitPackBuild = System.getenv("JITPACK") == "true"
+
+val libraryGroup = if (isJitPackBuild) {
+    providers.gradleProperty("POM_GROUP_ID")
+        .orElse("com.github.EugenePonomarev.styled-qr-kmp")
+        .get()
+} else {
+    "io.github.eugeneponomarev"
+}
 
 val libraryVersion = providers
     .gradleProperty("VERSION_NAME")
@@ -75,6 +82,9 @@ tasks.register("updateVersionedDocs") {
 }
 
 tasks.register("checkVersionedDocs") {
+    // Standalone verification must check the committed files without rewriting them.
+    mustRunAfter("updateVersionedDocs")
+
     val releaseVersion = libraryVersion
     val readmeTemplateFile = readmeTemplate.asFile
     val podspecTemplateFile = podspecTemplate.asFile
@@ -150,46 +160,6 @@ tasks.register("checkDocsSite") {
 }
 
 allprojects {
-    group = libraryGroup.get()
+    group = libraryGroup
     version = libraryVersion
-}
-
-subprojects {
-    pluginManager.withPlugin("maven-publish") {
-        extensions.configure<PublishingExtension> {
-            publications.withType<MavenPublication>().configureEach {
-                pom {
-                    name.set("Styled QR KMP · ${project.name}")
-                    description.set(
-                        "Dependency-free Kotlin Multiplatform QR-code generator with Android View, Compose, and iOS UI adapters.",
-                    )
-                    url.set("https://github.com/EugenePonomarev/styled-qr-kmp")
-
-                    licenses {
-                        license {
-                            name.set("MIT License")
-                            url.set("https://opensource.org/license/mit/")
-                            distribution.set("repo")
-                        }
-                    }
-
-                    developers {
-                        developer {
-                            id.set("EugenePonomarev")
-                            name.set("Evgenii Ponomarev")
-                            email.set("eugeneponomarevdev@gmail.com")
-                        }
-                    }
-
-                    scm {
-                        connection.set("scm:git:git://github.com/EugenePonomarev/styled-qr-kmp.git")
-                        developerConnection.set(
-                            "scm:git:ssh://github.com/EugenePonomarev/styled-qr-kmp.git",
-                        )
-                        url.set("https://github.com/EugenePonomarev/styled-qr-kmp")
-                    }
-                }
-            }
-        }
-    }
 }

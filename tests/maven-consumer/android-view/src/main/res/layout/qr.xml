@@ -1,0 +1,8 @@
+<io.github.eugeneponomarev.styledqr.android.StyledQrView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="240dp"
+    android:layout_height="240dp"
+    app:qrContent="https://example.org/qr"
+    app:qrErrorCorrection="h"
+    app:qrModuleShape="circle" />
