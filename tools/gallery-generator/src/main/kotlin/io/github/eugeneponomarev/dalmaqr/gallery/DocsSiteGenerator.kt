@@ -28,12 +28,6 @@ private data class HomeStyle(
     val backing: QrLogoBackgroundShape = QrLogoBackgroundShape.RoundedSquare,
 ) {
     val file = "playground/home-$id.svg"
-    val patterns = if (shape == QrModuleShape.Square) {
-        QrFunctionPatternStyle.PreserveAll
-    } else {
-        QrFunctionPatternStyle.MatchDataModules
-    }
-
     fun style() = QrStyleConfiguration.fromStyle(
         QrThemes.Fintech.createStyle(logo = QrThemes.Fintech.createLogoOptions()),
     ).apply {
@@ -43,7 +37,7 @@ private data class HomeStyle(
         roundedModuleRadiusFraction = radius / 100.0
         finderOuterShape = frame
         finderCenterShape = center
-        functionPatternStyle = patterns
+        functionPatternStyle = QrFunctionPatternStyle.MatchDataModules
         requireNotNull(logo).apply {
             sizeFraction = 0.16
             paddingFraction = 0.02
@@ -54,11 +48,10 @@ private data class HomeStyle(
 
     fun button(): String {
         fun key(value: Enum<*>) = value.name.replace("RoundedSquare", "rounded-square").lowercase()
-        val mode = if (patterns == QrFunctionPatternStyle.PreserveAll) "preserve-all" else "match-data-modules"
         return """
             <button aria-label="$id" style="--c:$color" data-file="$file" data-shape="${key(shape)}"
               data-scale="$scale" data-radius="$radius" data-frame="${key(frame)}" data-center="${key(center)}"
-              data-backing="${key(backing)}" data-patterns="$mode"></button>
+              data-backing="${key(backing)}" data-patterns="match-data-modules"></button>
         """.trimIndent()
     }
 }

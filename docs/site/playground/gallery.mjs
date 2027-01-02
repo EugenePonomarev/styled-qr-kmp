@@ -24,6 +24,13 @@ function finderShape(layer, patternShape, moduleShape) {
   return null;
 }
 
+// Keep Auto for unmodified themes. Fintech recipes and the square comparison
+// override their library defaults, so the Builder must receive their explicit mode.
+function recipePatterns(entry) {
+  if (entry.themeId && entry.themeId !== "fintech" && entry.id !== "story-square") return null;
+  return PATTERN[entry.style.functionPatternStyle] ?? null;
+}
+
 /** Map a manifest entry to a Builder PlaygroundConfig (drives the Kotlin example). */
 export function manifestToConfig(entry) {
   const s = entry.style, themed = entry.themeId != null;
@@ -36,7 +43,7 @@ export function manifestToConfig(entry) {
     shape: themed ? null : SHAPE[s.moduleShape] ?? null,
     moduleScale: themed ? null : s.moduleScale,
     roundedModuleRadiusFraction: themed ? null : s.roundedModuleRadiusFraction,
-    functionPatternStyle: themed ? null : PATTERN[s.functionPatternStyle] ?? null,
+    functionPatternStyle: recipePatterns(entry),
     quietZoneModules: themed ? null : s.quietZoneModules,
     finderOuterShape: themed ? null : finderShape(s.finderPatternAppearance.outerShape, s.finderPatternShape, s.moduleShape),
     finderCenterShape: themed ? null : finderShape(s.finderPatternAppearance.centerShape, s.finderPatternShape, s.moduleShape),
@@ -71,7 +78,7 @@ export function recipeState(entry) {
       shape: themed ? "" : SHAPE[s.moduleShape] ?? "",
       "finder-outer": themed ? "" : finderShape(s.finderPatternAppearance.outerShape, s.finderPatternShape, s.moduleShape) ?? "",
       "finder-center": themed ? "" : finderShape(s.finderPatternAppearance.centerShape, s.finderPatternShape, s.moduleShape) ?? "",
-      patterns: themed ? "" : PATTERN[s.functionPatternStyle] ?? "",
+      patterns: recipePatterns(entry) ?? "",
       zone: themed ? "" : String(s.quietZoneModules),
       ecc: entry.encoding.requestedErrorCorrection, surface: "lavender",
       output: entry.rasterOptions?.sizePx === 512 ? "512" : "",
@@ -118,16 +125,16 @@ const SECTIONS = [
 ];
 const DESCRIPTIONS = {
   "theme-aurora":"Cool teal circles on a mint field. A calm, fully styled theme with circular finder eyes.",
-  "theme-neon":"Electric violet diamonds at version 10 with square finders and preserved function patterns.",
+  "theme-neon":"Electric violet diamonds at version 10 with square finders and diamond timing patterns.",
   "theme-coffee":"Warm espresso rounded modules on cream. Soft corners, cozy contrast.",
-  "theme-fintech":"Trustworthy navy rounded squares with preserved square finders for maximum reliability.",
+  "theme-fintech":"Trustworthy navy rounded squares with square finders.",
   "theme-wedding":"Rose circles on blush. An elegant, fully styled look for invitations and keepsakes.",
   "theme-minimal":"Near-black squares on white with preserved function patterns. The conservative baseline.",
   "theme-cyber":"Deep navy diamonds with square finder frames. Technical edge, safe contrast.",
   "linear-gradient":"A validated diagonal gradient from sky to violet. Every interpolated colour stays darker than the background at ≥ 4.5:1.",
   "branded-finders":"Rounded outer frames in sky blue with circular violet centres — independent finder layers over rounded data modules.",
   "logo-monogram":"Fintech with a circular logo reserve. Placement is aligned to whole modules and checked against the Reed–Solomon budget.",
-  "logo-lighthouse":"Aurora circles with square finders, preserved function patterns and a padded lighthouse logo.",
+  "logo-lighthouse":"Aurora circles with square finders and a padded lighthouse logo.",
   "logo-backed":"A compact rounded-square logo backing. The engine reserves whole modules and keeps a correctable-codeword safety margin.",
   "story-square":"High-density version 20 (97 × 97) with square modules, exported at 1260 px on an integer module grid.",
   "story-circle":"The same payload with circular modules and branded finders — sky frames, violet centres — at 1260 px.",

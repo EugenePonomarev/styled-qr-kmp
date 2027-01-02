@@ -394,6 +394,37 @@ assert.equal(checkLogo("a", null), null);
 console.log("Logo impact and placement guidance: PASS");
 console.log("Logo layout and Web export options: PASS");
 
+// A dense byte-mode payload must recover when the correction level is lowered.
+{
+  const content = "a".repeat(1368);
+  for (const [errorCorrection, size] of [["L", 133], ["M", 145], ["Q", 173], ["H", null], ["M", 145]]) {
+    const config = createConfig({ content, themeId: "minimal", errorCorrection });
+    const preview = renderPreview(config, adapter, renderStyledQrSvg);
+    if (size === null) {
+      assert.equal(preview.svg, null);
+      assert.match(preview.message, /PayloadTooLong/);
+    } else {
+      assert.ok(preview.svg?.includes(`viewBox="0 0 ${size} ${size}"`), errorCorrection);
+    }
+  }
+  console.log("Minimal dense payload and correction recovery: PASS");
+}
+
+// Keep static gallery artwork, generated examples and Customize links in sync.
+{
+  const { manifestToConfig, recipeState } = await import("../../build/docs-site/playground/gallery.mjs");
+  const { cases } = JSON.parse(await readFile("build/docs-site/gallery/manifest.json", "utf8"));
+  for (const id of ["theme-neon", "theme-fintech", "linear-gradient", "branded-finders",
+    "logo-monogram", "logo-lighthouse", "logo-backed", "story-circle-logo",
+    "story-gradient-logo", "story-square", "story-circle"]) {
+    const entry = cases.find(item => item.id === id);
+    assert.equal(entry.style.functionPatternStyle, "MatchDataModules", id);
+    assert.equal(manifestToConfig(entry).modules.functionPatternStyle, "match-data-modules", id);
+    assert.equal(recipeState(entry).selected.patterns, "match-data-modules", id);
+  }
+  console.log("Gallery module patterns and Builder links: PASS");
+}
+
 // Use the actual homepage presets, including independent frame and center shapes.
 {
   const home = await readFile("build/docs-site/index.html", "utf8");
@@ -412,6 +443,7 @@ console.log("Logo layout and Web export options: PASS");
   }
   for (const state of presets) {
     const design = homeConfig(state, content, dataUri);
+    assert.equal(design.modules.functionPatternStyle, "match-data-modules");
     checkLink(state, design);
     const normal = renderPreview(design, adapter, renderStyledQrSvg);
     assert.ok(normal.svg?.includes(dataUri));
