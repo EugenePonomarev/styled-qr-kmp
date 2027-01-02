@@ -3,6 +3,7 @@ import base64
 import json
 import threading
 import xml.etree.ElementTree as ET
+import zlib
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -236,7 +237,12 @@ def exercise_imports(page, settings, report):
         check(state() == before, "Rejected import changed editor state: " + name)
         report["rejectedImports"].append(name)
 
-    load(changed, True)
+    # JSON whitespace changes the file size without changing the settings.
+    boundary = json.dumps(changed).encode().ljust(8_000_000, b" ")
+    load(boundary + b" ", False)
+    check(state() == before, "Oversized JSON changed the editor")
+    load(boundary, True)
+    report["jsonByteLimit"] = True
     after = state()
     check(after["theme"] == other and after["preview"] != before["preview"]
           and not after["disabled"], "Valid style did not render")
@@ -364,6 +370,48 @@ def exercise_logos(page, report):
     report["logoRemoval"] = True
 
 
+def exercise_logo_limits(page, report):
+    """Keep pixel count fixed while changing PNG file size by exactly one byte."""
+    uri = page.evaluate("""() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 1024;
+        return canvas.toDataURL('image/png');
+    }""")
+    png = base64.b64decode(uri.split(",")[1])
+    report["pixelExample"] = dict(width=1024, height=1024, pngBytes=len(png),
+                                  estimatedRgbaBytes=1024 * 1024 * 4)
+
+    def fixture(size):
+        # A standard PNG text chunk before IEND keeps both files decodable.
+        padding = size - len(png) - 12
+        chunk = b"tEXt" + b"Comment\0".ljust(padding, b"x")
+        raw = (png[:-12] + padding.to_bytes(4, "big") + chunk
+               + zlib.crc32(chunk).to_bytes(4, "big") + png[-12:])
+        check(len(raw) == size, "Unexpected PNG fixture length")
+        return raw
+
+    for size in (5_000_000, 5_000_001):
+        page.locator("#logo-file").set_input_files(dict(
+            name=f"size-{size}.png", mimeType="image/png", buffer=fixture(size)))
+        if size == 5_000_000:
+            page.wait_for_function("""() => document.querySelector('#logo-name').textContent
+                === 'size-5000000.png'""", timeout=15000)
+            page.evaluate("document.querySelector('#preview').decode()")
+            page.evaluate("""() => {
+                window.limitPreview = document.querySelector('#preview').src;
+                window.limitLogo = document.querySelector('#logo-thumb').src;
+            }""")
+            check(page.evaluate("""() => !document.querySelector('#preview').hidden &&
+                document.querySelector('#logo-thumb').naturalWidth === 1024 &&
+                window.limitLogo.length > 6600000"""), "Boundary PNG not rendered")
+        else:
+            page.wait_for_function("document.querySelector('#logo-message').textContent.includes('5 MB')")
+            check(page.evaluate("""() => document.querySelector('#preview').src === window.limitPreview
+                && document.querySelector('#logo-thumb').src === window.limitLogo"""),
+                  "Oversized upload replaced the accepted logo")
+    report["logoByteLimit"] = True
+
+
 def main():
     check((SITE / "playground.html").is_file(), "Run buildDocsSite first")
     report = dict(jsonCases=0, svgCases=0, logoFormats=[], rejectedLogos=0, blocked=0, requests=0, passed=False)
@@ -398,6 +446,7 @@ def main():
                 exercise(page, origin + "/playground.html", report)
                 exercise_svg(page, report)
                 exercise_logos(page, report)
+                exercise_logo_limits(page, report)
                 context.close()
                 browser.close()
                 check(not errors and not report["blocked"], "Page errors or unexpected HTTP requests")
