@@ -112,9 +112,78 @@ def exercise(page, url, report):
     report["reloadAndClear"] = True
 
 
+def exercise_logos(page, report):
+    """Use local canvas fixtures and compare the current preview and JSON after each edit."""
+    page.locator("#content").fill(TEXT)
+    page.wait_for_function("!document.querySelector('#logo-thumb').hasAttribute('src')")
+    page.evaluate("""() => {
+        for (const id of ['include-logo', 'remember-style']) {
+            const box = document.getElementById(id);
+            if (!box.checked) box.click();
+        }
+    }""")
+
+    def exported():
+        with page.expect_download(timeout=5000) as event:
+            page.evaluate("document.querySelector('#export-settings').click()")
+        file = event.value
+        data = json.loads(file.path().read_bytes())
+        file.delete()
+        check("content" not in data and TEXT not in json.dumps(data), "Unexpected text export")
+        return data.get("image")
+
+    def preview():
+        return page.evaluate("""async () => {
+            const image = document.querySelector('#preview');
+            if (image.hidden) throw Error('Missing QR preview');
+            await image.decode();
+            return decodeURIComponent(image.src.split(',')[1]);
+        }""")
+
+    original = preview()
+    previous = None
+    for fmt in ("png", "jpeg", "webp"):
+        mime = "image/" + fmt
+        uri = page.evaluate("""mime => {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 32;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#265577';
+            ctx.fillRect(0, 0, 32, 32);
+            return canvas.toDataURL(mime);
+        }""", mime)
+        check(uri.startswith("data:" + mime + ";base64,"), "Unsupported fixture format")
+        name = "PrivateLogo7284." + fmt
+        page.locator("#logo-file").set_input_files(dict(
+            name=name, mimeType=mime, buffer=base64.b64decode(uri.split(",")[1])))
+        page.wait_for_function("src => document.querySelector('#logo-thumb').src === src", arg=uri)
+        svg = preview()
+        check(uri in svg and (not previous or previous not in svg), "Wrong logo in SVG")
+        check(exported() == uri, "Wrong logo in explicit JSON export")
+        stored = page.evaluate("JSON.stringify([localStorage, sessionStorage])")
+        check(name not in stored and uri.split(",")[1] not in stored and TEXT not in stored,
+              "Private data persisted")
+        previous = uri
+        report["logoFormats"].append(fmt)
+
+    # A failed replacement must keep the last valid selection.
+    for mime, raw in (("text/plain", b"plain text"), ("image/png", b"")):
+        page.evaluate("document.querySelector('#logo-message').textContent = ''")
+        page.locator("#logo-file").set_input_files(dict(name="fixture", mimeType=mime, buffer=raw))
+        page.wait_for_function("document.querySelector('#logo-message').textContent.includes('5 MB')")
+        check(preview() == svg and exported() == previous, "Failed replacement lost valid logo")
+        report["rejectedLogos"] += 1
+
+    page.evaluate("document.querySelector('#logo-remove').click()")
+    check(preview() == original and exported() is None, "Removed logo still exported")
+    check(page.locator("#logo-thumb").get_attribute("src") is None, "Thumbnail still present")
+    page.evaluate("document.querySelector('#remember-style').click()")
+    report["logoRemoval"] = True
+
+
 def main():
     check((SITE / "playground.html").is_file(), "Run buildDocsSite first")
-    report = dict(jsonCases=0, blocked=0, requests=0, passed=False)
+    report = dict(jsonCases=0, logoFormats=[], rejectedLogos=0, blocked=0, requests=0, passed=False)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(SITE))) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -144,6 +213,7 @@ def main():
                 errors = []
                 page.on("pageerror", lambda _: errors.append(True))
                 exercise(page, origin + "/playground.html", report)
+                exercise_logos(page, report)
                 context.close()
                 browser.close()
                 check(not errors and not report["blocked"], "Page errors or unexpected HTTP requests")
