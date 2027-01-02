@@ -40,7 +40,7 @@
           <h2>Configuration file</h2>
           <label><input type="checkbox" id="include-content"> Include QR content</label>
           <label><input type="checkbox" id="include-logo"> Embed logo image in JSON</label>
-          <p>Files are plain text. The built-in Dalma logo is referenced automatically. Omitted content and images stay unchanged on import.</p>
+          <p>JSON is plain text. Anyone with the file can read any QR content or extract any uploaded logo you include. The built-in Dalma logo is referenced automatically. Omitted content and images stay unchanged on import.</p>
           <input type="file" id="settings-file" accept=".json,application/json" hidden>
           <button type="button" id="export-settings">Export JSON</button>
           <button type="button" id="import-settings">Import JSON</button>
@@ -48,12 +48,13 @@
         <section>
           <h2>Style preferences</h2>
           <label><input type="checkbox" id="remember-style"> Remember style on this device</label>
-          <p>Links and saved styles remember the built-in Dalma logo. QR content and uploaded images stay private.</p>
+          <p>Style links and saved styles exclude QR content and uploaded images. They keep the built-in Dalma logo if selected.</p>
           <button type="button" id="share-style">Copy style link</button>
           <input type="text" id="style-url" readonly hidden aria-label="Style link">
         </section>
         <section>
           <h2>My themes</h2>
+          <p>Theme names and styles are saved in this browser. Avoid personal details in theme names.</p>
           <div class="theme-editor">
             <input type="text" id="theme-name" aria-label="Theme name" maxlength="40" placeholder="Theme name">
             <button type="button" id="save-theme">Save theme</button>
@@ -449,7 +450,8 @@
 
         <p id="metrics" class="note"></p>
         <p id="issues" role="status"></p>
-        <fieldset id="download" aria-label="Download QR code" disabled>
+        <p class="note" id="download-privacy">Anyone with the SVG or PNG can scan the QR code to read its content and see any visible logo.</p>
+        <fieldset id="download" aria-label="Download QR code" aria-describedby="download-privacy" disabled>
           <button type="button" value="" aria-label="Download SVG">SVG</button>
           <span aria-hidden="true">PNG</span>
           <button type="button" value="256" aria-label="Download PNG 256 by 256 pixels"><span>PNG · </span>256 px</button>
