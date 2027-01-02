@@ -1,0 +1,159 @@
+"""Check Builder privacy defaults in an isolated Chromium context with synthetic data."""
+import base64
+import json
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[2]
+SITE = ROOT / "build/docs-site"
+OUT = ROOT / "build/privacy-baseline/report.json"
+TEXT = "DalmaPrivacySample7284"
+NAME = "PrivateImage7284.png"
+
+
+class Handler(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".mjs": "text/javascript"}
+
+    def log_message(self, *args):
+        pass
+
+
+def check(ok, message):
+    if not ok:
+        raise AssertionError(message)
+
+
+def exercise(page, url, report):
+    page.add_init_script("""Object.defineProperty(navigator, 'clipboard', {
+        value: {writeText: async value => { window.lastCopy = value; }}
+    });""")
+    page.goto(url)
+    ready = "!document.querySelector('#copy-code').disabled && document.querySelector('#preview').naturalWidth"
+    page.wait_for_function(ready)
+    key = "dalmaqr:/playground.html:"
+    click = lambda name: page.evaluate("id => document.getElementById(id).click()", name)
+    storage = lambda: page.evaluate("() => ({local:{...localStorage}, session:{...sessionStorage}})")
+    for name in ("remember-style", "include-logo", "include-content"):
+        check(not page.locator("#" + name).is_checked(), "Unexpected default " + name)
+    uri = page.evaluate("""() => {
+        const c = document.createElement('canvas');
+        c.width = c.height = 24;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#356782';
+        ctx.fillRect(1, 2, 18, 16);
+        return c.toDataURL();
+    }""")
+    raw = base64.b64decode(uri.split(",")[1])
+
+    def private_free(data):
+        serialized = json.dumps(data)
+        for marker in (TEXT, NAME, uri.split(",")[1]):
+            check(marker not in serialized, "Unexpected private data")
+
+    page.locator("#content").fill(TEXT)
+    page.locator("#logo-file").set_input_files(dict(name=NAME, mimeType="image/png", buffer=raw))
+    page.wait_for_function("!document.querySelector('#logo-settings').hidden")
+    check(page.locator("#logo-thumb").get_attribute("src") == uri, "Fixture upload failed")
+    first = storage()
+    private_free(first)
+    check(key + "last" not in first["local"], "Style persisted without opt-in")
+    click("remember-style")
+    page.evaluate("document.querySelector('#theme-name').value = 'Privacy fixture'")
+    click("save-theme")
+    saved = storage()
+    private_free(saved)
+    last = json.loads(saved["local"][key + "last"])
+    check(last["style"] == json.loads(saved["local"][key + "themes"])[0]["data"]["style"],
+          "Saved theme differs")
+    check(set(last) == {"version", "style"}, "Unexpected persisted fields")
+    report["storage"] = True
+    for content, logo in ((False, False), (True, False), (False, True), (True, True)):
+        for name, wanted in (("include-content", content), ("include-logo", logo)):
+            if page.locator("#" + name).is_checked() != wanted:
+                click(name)
+        with page.expect_download(timeout=5000) as event:
+            click("export-settings")
+        file = event.value
+        data = json.loads(file.path().read_bytes())
+        file.delete()
+        expected = dict(last)
+        if content:
+            expected["content"] = TEXT
+        if logo:
+            expected["image"] = uri
+        check(data == expected, "Unexpected exported JSON fields")
+        report["jsonCases"] += 1
+    # Both file opt-ins are still selected. They must not affect the shared link.
+    click("share-style")
+    page.wait_for_function("!!window.lastCopy")
+    link = page.evaluate("window.lastCopy")
+    base, encoded = link.split("#style=", 1)
+    check(base == url, "Unexpected style link destination")
+    shared = json.loads(base64.urlsafe_b64decode(encoded))
+    private_free(shared)
+    check(shared == last, "Unexpected style link fields")
+    report["link"] = True
+    private_free(storage())
+    page.reload()
+    page.wait_for_function(ready)
+    check(page.locator("#remember-style").is_checked(), "Style opt-in lost")
+    check(TEXT not in page.locator("#content").input_value(), "Content restored")
+    check(not page.locator("#logo-thumb").get_attribute("src"), "Image restored")
+    click("remember-style")
+    final = storage()
+    private_free(final)
+    check(key + "last" not in final["local"], "Opt-out did not clear last style")
+    check(key + "themes" in final["local"], "Opt-out removed named themes")
+    report["reloadAndClear"] = True
+
+
+def main():
+    check((SITE / "playground.html").is_file(), "Run buildDocsSite first")
+    report = dict(jsonCases=0, blocked=0, requests=0, passed=False)
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    with ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(SITE))) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        origin = f"http://127.0.0.1:{server.server_port}"
+
+        assets = {"/" + p.relative_to(SITE).as_posix() for p in SITE.rglob("*") if p.is_file()}
+
+        def guard(route):
+            req = route.request
+            target = urlsplit(req.url)
+            path = unquote(target.path)
+            report["requests"] += 1
+            if (req.url.startswith(origin + "/") and req.method == "GET" and not target.query
+                    and TEXT not in path and NAME not in path and path in assets):
+                route.continue_()
+            else:
+                report["blocked"] += 1
+                route.abort()
+
+        try:
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch()
+                report["chromium"] = browser.version
+                context = browser.new_context(service_workers="block")
+                context.route("**/*", guard)
+                page = context.new_page()
+                errors = []
+                page.on("pageerror", lambda _: errors.append(True))
+                exercise(page, origin + "/playground.html", report)
+                context.close()
+                browser.close()
+                check(not errors and not report["blocked"], "Page errors or unexpected HTTP requests")
+                report["passed"] = True
+        finally:
+            server.shutdown()
+            OUT.write_text(json.dumps(report, indent=2), encoding="utf-8")
+            print("Report:", OUT)
+    print("Builder privacy defaults: PASS", report)
+
+
+if __name__ == "__main__":
+    main()
