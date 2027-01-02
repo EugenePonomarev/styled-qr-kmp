@@ -30,6 +30,20 @@ def check(ok, message):
         raise AssertionError(message)
 
 
+def download(page, selector):
+    # Use a real user gesture for each successive download in Chromium.
+    if selector == "#export-settings":
+        panel = page.locator("#settings-panel")
+        if not panel.evaluate("element => element.open"):
+            panel.locator("summary").first.click(timeout=5000)
+    button = page.locator(selector)
+    button.wait_for(state="visible", timeout=5000)
+    check(button.is_enabled(), f"Disabled download control: {selector}")
+    with page.expect_download(timeout=15000) as event:
+        button.press("Enter", timeout=5000)
+    return event.value
+
+
 def exercise(page, url, report):
     page.add_init_script("""Object.defineProperty(navigator, 'clipboard', {
         value: {writeText: async value => { window.lastCopy = value; }}
@@ -78,9 +92,7 @@ def exercise(page, url, report):
         for name, wanted in (("include-content", content), ("include-logo", logo)):
             if page.locator("#" + name).is_checked() != wanted:
                 click(name)
-        with page.expect_download(timeout=5000) as event:
-            click("export-settings")
-        file = event.value
+        file = download(page, "#export-settings")
         data = json.loads(file.path().read_bytes())
         file.delete()
         expected = dict(last)
@@ -102,6 +114,7 @@ def exercise(page, url, report):
     report["link"] = True
     exercise_imports(page, last, report)
     exercise_links(page, url, report)
+    exercise_dimensions(page, last, report)
     private_free(storage())
     page.reload()
     page.wait_for_function(ready)
@@ -190,6 +203,59 @@ def exercise_links(page, url, report):
     report["linkRecovery"] = True
 
 
+def exercise_dimensions(page, settings, report):
+    """Check both axes on each upload and JSON import path using real canvas files."""
+    page.evaluate("""() => {
+        const decode = HTMLImageElement.prototype.decode;
+        window.logoDecodeCalls = 0;
+        window.originalDecode = decode;
+        HTMLImageElement.prototype.decode = function () {
+            if (this.src.startsWith('data:image/') && !this.src.startsWith('data:image/svg'))
+                window.logoDecodeCalls++;
+            return decode.call(this);
+        };
+    }""")
+    report["dimensionCases"] = 0
+    for fmt in ("png", "jpeg", "webp"):
+        for width, height in ((2048, 24), (2049, 24), (24, 2049)):
+            uri = page.evaluate("""([fmt, w, h]) => {
+                const c = document.createElement('canvas');
+                c.width = w;
+                c.height = h;
+                c.getContext('2d').fillRect(0, 0, w, h);
+                return c.toDataURL('image/' + fmt);
+            }""", [fmt, width, height])
+            check(uri.startswith("data:image/" + fmt + ";"), "Unexpected fixture type")
+            accepted = max(width, height) == 2048
+            for imported in (False, True):
+                before = page.evaluate("""() => [window.logoDecodeCalls, document.querySelector('#logo-thumb').src,
+                    document.querySelector('#preview').src, JSON.stringify(localStorage)]""")
+                if imported:
+                    page.evaluate("document.querySelector('#settings-status').textContent = ''")
+                    page.locator("#settings-file").set_input_files(dict(
+                        name="logo.json", mimeType="application/json",
+                        buffer=json.dumps(dict(settings, image=uri)).encode()))
+                    page.wait_for_function("document.querySelector('#settings-status').textContent.length > 0")
+                    message = page.locator("#settings-status").text_content()
+                    check(message.startswith("Settings imported") if accepted else "2048" in message,
+                          "Unexpected import result")
+                else:
+                    page.evaluate("document.querySelector('#logo-message').textContent = ''")
+                    page.locator("#logo-file").set_input_files(dict(
+                        name="logo." + fmt, mimeType="image/" + fmt,
+                        buffer=base64.b64decode(uri.split(",")[1])))
+                    page.wait_for_function("""uri => document.querySelector('#logo-thumb').src === uri ||
+                        document.querySelector('#logo-message').textContent.includes('2048')""", arg=uri)
+                after = page.evaluate("""() => [window.logoDecodeCalls, document.querySelector('#logo-thumb').src,
+                    document.querySelector('#preview').src, JSON.stringify(localStorage)]""")
+                if accepted:
+                    check(after[1] == uri and after[0] > before[0], "Boundary logo not decoded")
+                else:
+                    check(before == after, "Oversized logo decoded or changed state")
+                report["dimensionCases"] += 1
+    page.evaluate("() => { HTMLImageElement.prototype.decode = window.originalDecode; }")
+
+
 def exercise_imports(page, settings, report):
     """Use a real exported style while the editor holds private text and a logo."""
     def state():
@@ -263,9 +329,7 @@ def check_svg(page, report, expected_image=None, filename=None):
         await img.decode();
         return decodeURIComponent(img.src.slice(img.src.indexOf(',') + 1));
     }""")
-    with page.expect_download(timeout=5000) as pending:
-        page.locator('#download button[value=""]').evaluate("button => button.click()")
-    file = pending.value
+    file = download(page, '#download button[value=""]')
     try:
         data = file.path().read_bytes()
     finally:
@@ -311,9 +375,7 @@ def exercise_logos(page, report):
     }""")
 
     def exported():
-        with page.expect_download(timeout=5000) as event:
-            page.evaluate("document.querySelector('#export-settings').click()")
-        file = event.value
+        file = download(page, "#export-settings")
         data = json.loads(file.path().read_bytes())
         file.delete()
         check("content" not in data and TEXT not in json.dumps(data), "Unexpected text export")
