@@ -99,6 +99,7 @@ def exercise(page, url, report):
     private_free(shared)
     check(shared == last, "Unexpected style link fields")
     report["link"] = True
+    exercise_imports(page, last, report)
     private_free(storage())
     page.reload()
     page.wait_for_function(ready)
@@ -111,6 +112,66 @@ def exercise(page, url, report):
     check(key + "last" not in final["local"], "Opt-out did not clear last style")
     check(key + "themes" in final["local"], "Opt-out removed named themes")
     report["reloadAndClear"] = True
+
+
+def exercise_imports(page, settings, report):
+    """Use a real exported style while the editor holds private text and a logo."""
+    def state():
+        return page.evaluate("""() => {
+            const get = id => document.getElementById(id);
+            return {
+                text: get('content').value, logo: get('logo-thumb').src,
+                theme: get('theme').value, preview: get('preview').src,
+                code: get('generated-code').textContent, disabled: get('download').disabled,
+                undo: get('undo').disabled, redo: get('redo').disabled,
+                local: {...localStorage}, session: {...sessionStorage}
+            };
+        }""")
+
+    def load(data, accepted):
+        page.evaluate("document.getElementById('settings-status').textContent = ''")
+        raw = data if isinstance(data, bytes) else json.dumps(data).encode()
+        page.locator("#settings-file").set_input_files(
+            dict(name="settings.json", mimeType="application/json", buffer=raw))
+        page.wait_for_function("""() => /^(Settings imported|Import failed)/.test(
+            document.getElementById('settings-status').textContent)""", timeout=5000)
+        message = page.locator("#settings-status").text_content()
+        check(message.startswith("Settings imported") == accepted, "Unexpected import result")
+
+    before = state()
+    check(before["text"] == TEXT and before["logo"].startswith("data:"), "Missing private fixture")
+    style = settings["style"]
+    values = style["values"]
+    other = "minimal" if values["theme"] != "minimal" else "aurora"
+    changed = dict(settings, style=dict(style, values=dict(values, theme=other)))
+    reversed_versions = dict(values, **{"min-version": "10", "max-version": "5"})
+    invalid = {
+        "truncated": b'{"version":1,',
+        "version": dict(changed, version=2),
+        "missingStyle": {"version": 1},
+        "unknownField": dict(changed, extra=True),
+        "versionRange": dict(settings, style=dict(style, values=reversed_versions)),
+        "contentType": dict(changed, content=42),
+        "unknownTheme": dict(settings, style=dict(style, values=dict(values, theme="unknown"))),
+        "unreadableImage": dict(changed, image="data:image/png;base64,AA=="),
+    }
+    report["rejectedImports"] = []
+    for name, data in invalid.items():
+        load(data, False)
+        check(state() == before, "Rejected import changed editor state: " + name)
+        report["rejectedImports"].append(name)
+
+    load(changed, True)
+    after = state()
+    check(after["theme"] == other and after["preview"] != before["preview"]
+          and not after["disabled"], "Valid style did not render")
+    check(after["text"] == TEXT and after["logo"] == before["logo"], "Style lost private fields")
+    for button, expected in (("undo", before), ("redo", after), ("undo", before)):
+        page.evaluate("id => document.getElementById(id).click()", button)
+        current = state()
+        for key in ("text", "logo", "theme", "preview", "code", "disabled", "local", "session"):
+            check(current[key] == expected[key], f"Import {button} changed {key}")
+    report["importRecovery"] = True
 
 
 def check_svg(page, report, expected_image=None, filename=None):
