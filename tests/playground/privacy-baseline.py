@@ -100,10 +100,13 @@ def exercise(page, url, report):
     check(shared == last, "Unexpected style link fields")
     report["link"] = True
     exercise_imports(page, last, report)
+    exercise_links(page, url, report)
     private_free(storage())
     page.reload()
     page.wait_for_function(ready)
     check(page.locator("#remember-style").is_checked(), "Style opt-in lost")
+    check(page.locator("#theme").input_value() == last["style"]["values"]["theme"],
+          "Reload did not restore remembered theme")
     check(TEXT not in page.locator("#content").input_value(), "Content restored")
     check(not page.locator("#logo-thumb").get_attribute("src"), "Image restored")
     click("remember-style")
@@ -112,6 +115,78 @@ def exercise(page, url, report):
     check(key + "last" not in final["local"], "Opt-out did not clear last style")
     check(key + "themes" in final["local"], "Opt-out removed named themes")
     report["reloadAndClear"] = True
+
+
+def exercise_links(page, url, report):
+    """Open a real copied link with a different remembered style in the same context."""
+    def state(tab):
+        return tab.evaluate("""() => {
+            const get = id => document.getElementById(id);
+            return {
+                theme: get('theme').value, text: get('content').value,
+                logo: get('logo-thumb').getAttribute('src'), preview: get('preview').src,
+                code: get('generated-code').textContent, disabled: get('download').disabled,
+                local: {...localStorage}, session: {...sessionStorage}
+            };
+        }""")
+
+    def wait_status(tab, prefix):
+        tab.wait_for_function("s => document.getElementById('settings-status').textContent.startsWith(s)",
+                              arg=prefix, timeout=5000)
+
+    def navigate(fragment, success):
+        page.evaluate("""hash => {
+            document.getElementById('settings-status').textContent = '';
+            location.hash = hash;
+        }""", fragment)
+        wait_status(page, "Shared style applied" if success else "Could not open this style")
+
+    initial = state(page)
+    other = "minimal" if initial["theme"] != "minimal" else "aurora"
+    page.locator("#theme").select_option(other, force=True)
+    expected = state(page)
+    check(expected["logo"] == initial["logo"] and expected["text"] == TEXT,
+          "Fixture lost private fields")
+    page.evaluate("() => { window.lastCopy = ''; document.getElementById('share-style').click(); }")
+    page.wait_for_function("!!window.lastCopy")
+    link = page.evaluate("window.lastCopy")
+    check(link.startswith(url + "#style="), "Unexpected link destination")
+    fragment = urlsplit(link).fragment
+    page.locator("#theme").select_option(initial["theme"], force=True)
+    before = state(page)
+    check(before["local"] == initial["local"], "Remembered style was not restored")
+
+    tab = page.context.new_page()
+    errors = []
+    tab.on("pageerror", lambda _: errors.append(True))
+    try:
+        tab.goto(link)
+        wait_status(tab, "Shared style applied")
+        fresh = state(tab)
+        check(fresh["theme"] == other and not fresh["disabled"], "Linked style not applied")
+        check(TEXT not in fresh["text"] and not fresh["logo"], "Private fields crossed tabs")
+        check(fresh["local"] == before["local"] and not errors, "New tab changed saved data or failed")
+    finally:
+        tab.close()
+    report["linkNewTab"] = True
+
+    data = json.loads(base64.urlsafe_b64decode(fragment.split("=", 1)[1]))
+    invalid = {"version": dict(data, version=2), "missingStyle": {"version": 1},
+               "privateField": dict(data, content="Synthetic fixture")}
+    report["rejectedLinks"] = []
+    for name, value in invalid.items():
+        navigate("style=" + base64.urlsafe_b64encode(json.dumps(value).encode()).decode(), False)
+        check(state(page) == before, "Rejected link changed editor: " + name)
+        report["rejectedLinks"].append(name)
+
+    navigate(fragment, True)
+    current = state(page)
+    for key in ("theme", "text", "logo", "preview", "code", "disabled"):
+        check(current[key] == expected[key], "Shared style mismatch: " + key)
+    check(current["local"] == before["local"] and current["session"] == before["session"],
+          "Shared style changed browser storage")
+    page.evaluate("history.replaceState(null, '', location.pathname)")
+    report["linkRecovery"] = True
 
 
 def exercise_imports(page, settings, report):
