@@ -175,6 +175,13 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
 
   function updateScanability(config) {
     const report = describeChecks(config.output, checks.open);
+    // Avoid periodic gaps when crispEdges snaps a nearly integral module pitch.
+    // Keep the existing viewport constraints and never shrink a dense code by >5%.
+    const m = report.measurements;
+    const grid = m && m.matrixModules + 2 * m.quietZoneModules;
+    const limit = 284; // #preview width cap in studio.css
+    const aligned = grid && Math.floor(limit / grid) * grid;
+    preview.style.maxWidth = aligned >= limit * 0.95 ? `${aligned}px` : "";
     const budget = report.logoBudget;
     const panel = document.querySelector("#logo-budget");
     const meter = document.querySelector("#logo-meter");
