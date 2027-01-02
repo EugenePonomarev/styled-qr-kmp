@@ -3,6 +3,7 @@ import base64
 import json
 import threading
 from functools import partial
+from urllib.parse import urlsplit
 from http.server import ThreadingHTTPServer
 
 from playwright.sync_api import sync_playwright, expect
@@ -292,6 +293,14 @@ def scenario(page, name, row):
 
 def audit(page, url, row):
     errors = row["errors"]
+    failures = row["loadFailures"] = []
+
+    def record_failure(request):
+        if request.url.startswith(("http://", "https://")):
+            failures.append(dict(path=urlsplit(request.url).path, type=request.resource_type,
+                                 reason=request.failure))
+
+    page.on("requestfailed", record_failure)
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 else None)
     page.set_default_timeout(12000)
@@ -345,7 +354,7 @@ def main():
                                 page.close()
                             print(row["case"], width, theme, "violations:",
                                   [v["id"] for v in row.get("violations", [])],
-                                  "errors:", row["errors"], flush=True)
+                                  "errors:", row["errors"], "loadFailures:", row.get("loadFailures", []), flush=True)
                             REPORT.write_text(json.dumps(rows, indent=2, ensure_ascii=False), encoding="utf-8")
                 browser.close()
         finally:

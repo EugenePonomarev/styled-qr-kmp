@@ -1,21 +1,6 @@
-import { dalmaLogo, identifyLogo } from "./logo-controls.mjs";
+import { dalmaLogo, decodeLogo, logoLimitMessage } from "./logo-controls.mjs";
 import { portable, parseSettings, withSettings, styleHash, readHash } from "./config-file.mjs";
 import { PRESETS } from "./presets.mjs";
-
-async function decodeLogo(uri) {
-  const raw = atob(uri.split(",")[1]);
-  if (raw.length > 5000000) throw new Error("Image too large");
-  const type = uri.slice(11, uri.indexOf(";"));
-  const valid = type === "png" ? raw.startsWith("\x89PNG\r\n\x1a\n")
-    : type === "jpeg" ? raw.startsWith("\xff\xd8\xff")
-    : raw.startsWith("RIFF") && raw.slice(8, 12) === "WEBP";
-  if (!valid) throw new Error("Invalid image format");
-  const image = new Image();
-  image.src = uri;
-  await image.decode();
-  return identifyLogo({ dataUri: uri, name: "Imported logo", demo: false,
-    dimensions: `${image.naturalWidth} × ${image.naturalHeight} px` });
-}
 
 export function bindSettings(document, snapshot, apply, copy) {
   const get = id => document.getElementById(id);
@@ -88,7 +73,8 @@ export function bindSettings(document, snapshot, apply, copy) {
       const data = parseSettings(await file.text(), true);
       if (!await restoreSettings(data, request)) return;
       message("Settings imported. Use Undo to restore your previous settings.");
-    } catch {
+    } catch (error) {
+      if (request === revision && error.message === logoLimitMessage) return message("Import failed. " + logoLimitMessage);
       if (request === revision) message("Import failed. Choose a valid Dalma QR v1 file up to 8 MB.");
     }
   });
