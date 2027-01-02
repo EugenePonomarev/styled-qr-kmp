@@ -101,7 +101,6 @@ for (const tile of document.querySelectorAll(".tile")) {
     style.logo.asset = null;
     style.modules.scale = 90;
     style.modules.radius = 22;
-    style.selected.patterns = "preserve-all";
     style.selected["finder-outer"] = style.selected["finder-center"] = "rounded-square";
     setGradient(style, true);
     link.hash = styleHash(style);

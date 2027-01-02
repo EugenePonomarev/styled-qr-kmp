@@ -27,6 +27,7 @@ internal data class GalleryRecipe(
     val requestedErrorCorrection: QrErrorCorrectionLevel = QrErrorCorrectionLevel.H,
     val minVersion: Int = 1,
     val maxVersion: Int = 40,
+    val matchThemeModules: Boolean = false,
 ) {
     init {
         require(GALLERY_ID.matches(id)) {
@@ -46,7 +47,11 @@ internal data class GalleryRecipe(
 
     fun createStyle(): QrStyle {
         theme?.let {
-            return it.createStyle(logo = logoOptions)
+            val style = it.createStyle(logo = logoOptions)
+            return if (matchThemeModules) style.copy(
+                preserveFunctionPatterns = false,
+                functionPatternStyle = QrFunctionPatternStyle.MatchDataModules,
+            ) else style
         }
 
         return requireNotNull(styleFactory).invoke().also {
@@ -60,7 +65,7 @@ internal data class GalleryRecipe(
 internal object GalleryCatalog {
     val recipes: List<GalleryRecipe> = listOf(
         themeCase("theme-aurora", "Aurora theme", QrThemes.Aurora),
-        themeCase("theme-fintech", "Fintech theme", QrThemes.Fintech),
+        GalleryRecipe("theme-fintech", "Fintech theme", theme = QrThemes.Fintech, matchThemeModules = true),
         themeCase("theme-minimal", "Minimal theme", QrThemes.Minimal),
         GalleryRecipe(
             id = "theme-neon",
@@ -68,7 +73,7 @@ internal object GalleryCatalog {
             styleFactory = {
                 QrThemes.Neon.createStyle().copy(
                     moduleScale = 0.94,
-                    functionPatternStyle = QrFunctionPatternStyle.PreserveAll,
+                    functionPatternStyle = QrFunctionPatternStyle.MatchDataModules,
                     finderPatternAppearance = QrFinderPatternAppearance(
                         outerShape = QrFinderPatternLayerShape.Square,
                         centerShape = QrFinderPatternLayerShape.Square,
@@ -89,7 +94,7 @@ internal object GalleryCatalog {
                     background = QrColor.White,
                     moduleShape = QrModuleShape.RoundedSquare,
                     moduleScale = 0.90,
-                    functionPatternStyle = QrFunctionPatternStyle.PreserveAll,
+                    functionPatternStyle = QrFunctionPatternStyle.MatchDataModules,
                     foregroundGradient = QrLinearGradient(
                         startColor = QrColor.fromHex("#075985"),
                         endColor = QrColor.fromHex("#6D28D9"),
@@ -106,7 +111,7 @@ internal object GalleryCatalog {
                     background = QrColor.White,
                     moduleShape = QrModuleShape.RoundedSquare,
                     moduleScale = 0.94,
-                    functionPatternStyle = QrFunctionPatternStyle.PreserveAll,
+                    functionPatternStyle = QrFunctionPatternStyle.MatchDataModules,
                     finderPatternAppearance = QrFinderPatternAppearance(
                         outerShape = QrFinderPatternLayerShape.RoundedSquare,
                         centerShape = QrFinderPatternLayerShape.Circle,
@@ -120,6 +125,7 @@ internal object GalleryCatalog {
             id = "logo-backed",
             caption = "Fintech with a backed centre logo",
             theme = QrThemes.Fintech,
+            matchThemeModules = true,
             logoOptions = QrLogoOptions(
                 sizeFraction = 0.12,
                 paddingFraction = 0.02,
@@ -149,6 +155,7 @@ internal object GalleryCatalog {
             id = "story-square",
             caption = "Version 20 with square modules",
             theme = QrThemes.Minimal,
+            matchThemeModules = true,
             minVersion = 20,
             rasterOptions = denseOutput(),
         ),
@@ -165,6 +172,7 @@ internal object GalleryCatalog {
             id = "logo-monogram",
             caption = "Fintech with a circular monogram",
             theme = QrThemes.Fintech,
+            matchThemeModules = true,
             logoOptions = showcaseLogoOptions(),
             logoSource = "logo-monogram-mark.svg",
         ),
@@ -175,7 +183,7 @@ internal object GalleryCatalog {
             styleFactory = {
                 QrThemes.Aurora.createStyle(logo = showcaseLogoOptions()).copy(
                     moduleScale = 0.94,
-                    functionPatternStyle = QrFunctionPatternStyle.PreserveAll,
+                    functionPatternStyle = QrFunctionPatternStyle.MatchDataModules,
                     finderPatternAppearance = QrFinderPatternAppearance(
                         outerShape = QrFinderPatternLayerShape.Square,
                         centerShape = QrFinderPatternLayerShape.Square,
@@ -206,6 +214,9 @@ internal object GalleryCatalog {
                         endColor = QrColor.fromHex("#6D28D9"),
                     ),
                     logo = denseLogoOptions(),
+                ).copy(
+                    preserveFunctionPatterns = false,
+                    functionPatternStyle = QrFunctionPatternStyle.MatchDataModules,
                 )
             },
             logoOptions = denseLogoOptions(),
@@ -251,7 +262,7 @@ internal object GalleryCatalog {
         background = QrColor.White,
         moduleShape = QrModuleShape.Circle,
         moduleScale = 0.94,
-        functionPatternStyle = QrFunctionPatternStyle.PreserveAll,
+        functionPatternStyle = QrFunctionPatternStyle.MatchDataModules,
         finderPatternAppearance = QrFinderPatternAppearance(
             outerShape = QrFinderPatternLayerShape.RoundedSquare,
             centerShape = QrFinderPatternLayerShape.Circle,
