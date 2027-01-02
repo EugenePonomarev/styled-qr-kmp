@@ -2,6 +2,7 @@
 import base64
 import json
 import threading
+import xml.etree.ElementTree as ET
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -112,6 +113,50 @@ def exercise(page, url, report):
     report["reloadAndClear"] = True
 
 
+def check_svg(page, report, expected_image=None, filename=None):
+    """Compare a downloaded SVG with the preview and inspect its XML structure."""
+    preview = page.evaluate("""async () => {
+        const img = document.querySelector('#preview');
+        if (img.hidden || img.hasAttribute('aria-busy')) throw Error('Preview not ready');
+        await img.decode();
+        return decodeURIComponent(img.src.slice(img.src.indexOf(',') + 1));
+    }""")
+    with page.expect_download(timeout=5000) as pending:
+        page.locator('#download button[value=""]').evaluate("button => button.click()")
+    file = pending.value
+    try:
+        data = file.path().read_bytes()
+    finally:
+        file.delete()
+    check(data == preview.encode("utf-8"), "SVG download differs from preview")
+    root = ET.fromstring(data)
+    ns = "{http://www.w3.org/2000/svg}"
+    check(root.tag == ns + "svg" and root.get("viewBox"), "Unexpected SVG root")
+    check(root.get("aria-label") == "QR code", "Unexpected SVG accessible label")
+    images = list(root.iter(ns + "image"))
+    refs = [value for node in root.iter() for key, value in node.attrib.items()
+            if key.rsplit("}", 1)[-1] == "href"]
+    expected = [] if expected_image is None else [expected_image]
+    check(refs == expected and len(images) == len(expected), "Unexpected SVG image references")
+    if expected_image:
+        check(images[0].get("href") == expected_image, "Unexpected embedded image")
+    for node in root.iter():
+        for value in [node.text, node.tail, *node.attrib.values()]:
+            if value:
+                check(TEXT not in value and (not filename or filename not in value),
+                      "Plain-text fixture or filename in SVG")
+    report["svgCases"] += 1
+    return data
+
+
+def exercise_svg(page, report):
+    outputs = set()
+    for suffix in (" A & B < C > D", """ "Café" 'чай' """, "東京 🌍"):
+        page.locator("#content").fill(TEXT + suffix)
+        outputs.add(check_svg(page, report))
+    check(len(outputs) == 3, "Distinct payloads produced identical SVGs")
+
+
 def exercise_logos(page, report):
     """Use local canvas fixtures and compare the current preview and JSON after each edit."""
     page.locator("#content").fill(TEXT)
@@ -158,6 +203,7 @@ def exercise_logos(page, report):
             name=name, mimeType=mime, buffer=base64.b64decode(uri.split(",")[1])))
         page.wait_for_function("src => document.querySelector('#logo-thumb').src === src", arg=uri)
         svg = preview()
+        check_svg(page, report, uri, name)
         check(uri in svg and (not previous or previous not in svg), "Wrong logo in SVG")
         check(exported() == uri, "Wrong logo in explicit JSON export")
         stored = page.evaluate("JSON.stringify([localStorage, sessionStorage])")
@@ -178,12 +224,13 @@ def exercise_logos(page, report):
     check(preview() == original and exported() is None, "Removed logo still exported")
     check(page.locator("#logo-thumb").get_attribute("src") is None, "Thumbnail still present")
     page.evaluate("document.querySelector('#remember-style').click()")
+    check_svg(page, report)
     report["logoRemoval"] = True
 
 
 def main():
     check((SITE / "playground.html").is_file(), "Run buildDocsSite first")
-    report = dict(jsonCases=0, logoFormats=[], rejectedLogos=0, blocked=0, requests=0, passed=False)
+    report = dict(jsonCases=0, svgCases=0, logoFormats=[], rejectedLogos=0, blocked=0, requests=0, passed=False)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(SITE))) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -213,6 +260,7 @@ def main():
                 errors = []
                 page.on("pageerror", lambda _: errors.append(True))
                 exercise(page, origin + "/playground.html", report)
+                exercise_svg(page, report)
                 exercise_logos(page, report)
                 context.close()
                 browser.close()
