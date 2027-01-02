@@ -118,6 +118,49 @@ encoding parameters or a payload that cannot fit return an error and no report.
 An invalid raster size is returned inside the report when a matrix was encoded;
 invalid Web-only output values may instead produce an input error.
 
+### Adding resolution advice in your app
+
+The Builder suggests a larger PNG below 3 physical pixels per module.
+This is a UI heuristic. Core can return an empty warning list at 1 or 2 pixels
+per module. Check rendering errors first and skip the size hint when the
+measurement is unavailable. Use the actual export settings in the examples above.
+
+For example, version 20 has 97 modules per side. With four clear modules on
+each edge the full width is 105 modules. At 314 px, IntegerModules gives 2 px
+per module and Fit gives about 2.99. At 315 px both give 3. Compare the
+unrounded measurement to avoid hiding the hint near a boundary.
+
+Kotlin, after creating the report:
+
+```kotlin
+val pitch = report.measurements.pixelsPerModule
+if (report.isRenderable && pitch != null && pitch < 3.0) {
+    println("Try a larger raster image.")
+}
+```
+
+Swift, inside the successful report branch:
+
+```swift
+if report.isRenderable, let pitch = report.measurements.pixelsPerModule,
+   pitch.doubleValue < 3.0 {
+    print("Try a larger raster image.")
+}
+```
+
+TypeScript, inside the successful report branch:
+
+```typescript
+const pitch = report.measurements.pixelsPerModule;
+if (report.isRenderable && pitch != null && pitch < 3) {
+  console.log("Try a larger raster image.");
+}
+```
+
+A higher resolution preserves the selected module shape. If a diamond design
+scans slowly, try square modules and check any custom finder shapes. Test the
+final display or print size on target devices even when the report has no errors.
+
 ### Interpreting results
 
 - Supply the intended output size to measure `pixelsPerModule`. Without output

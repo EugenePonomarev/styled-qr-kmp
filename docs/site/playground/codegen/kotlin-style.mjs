@@ -32,7 +32,7 @@ export function finderImports({ finders }) {
     : [];
 }
 
-export function kotlinStyle(config, indent = "") {
+function kotlinConfiguration(config, indent) {
   const theme = `QrThemes.${selectedThemeName(config)}`;
   const lines = [
     `${indent}val configuration = QrStyleConfiguration.fromStyle(`,
@@ -117,6 +117,11 @@ export function kotlinStyle(config, indent = "") {
     );
   }
 
+  return lines;
+}
+
+export function kotlinStyle(config, indent = "") {
+  const lines = kotlinConfiguration(config, indent);
   lines.push(
     "",
     `${indent}val styleResult = configuration.build()`,
@@ -126,4 +131,27 @@ export function kotlinStyle(config, indent = "") {
   );
 
   return lines;
+}
+
+export function hasVersionBounds(config) {
+  return config.minVersion !== 1 || config.maxVersion !== 40;
+}
+
+// Both Android adapters use the same renderer when the encoder needs version bounds.
+export function bitmapResult(config, indent) {
+  return [
+    ...kotlinConfiguration(config, indent),
+    `${indent}io.github.eugeneponomarev.dalmaqr.android.StyledQrBitmapRenderer().renderWithOptions(`,
+    `${indent}    content = ${kotlinString(config.content)},`,
+    `${indent}    options = configuration,`,
+    `${indent}    output = io.github.eugeneponomarev.dalmaqr.render.QrRasterRenderOptions(`,
+    `${indent}        sizePx = sizePx,`,
+    `${indent}        sizeMode = io.github.eugeneponomarev.dalmaqr.render.QrRasterSizeMode.IntegerModules,`,
+    `${indent}    ),`,
+    `${indent}    errorCorrection = QrErrorCorrectionLevel.${config.errorCorrection},`,
+    ...(config.logo ? [`${indent}    logo = logo,`] : []),
+    `${indent}    minVersion = ${config.minVersion},`,
+    `${indent}    maxVersion = ${config.maxVersion},`,
+    `${indent})`,
+  ];
 }

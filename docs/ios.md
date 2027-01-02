@@ -2,31 +2,70 @@
 
 > Part of the [Dalma QR documentation](../README.md). Related: [Installation](installation.md) · [Parity](parity.md).
 
+## Requirements
+
+The CocoaPods specification declares iOS 13.0 and Swift 5.0. For direct XCFramework integration, check the framework deployment metadata and use an Xcode toolchain compatible with the framework. See [installation](installation.md#native-ios).
+
 ## iOS UIKit and SwiftUI
 
-For 0.6.0, replace the previous framework or pod with `DalmaQR` and update Swift imports to `import DalmaQR`. Keep existing renderer and model names.
+### Add Dalma QR to your app
 
-The generated KMP framework is named `DalmaQR`. Kotlin/Native cannot make a Kotlin subclass
-of `UIImageView` a usable Swift type, so the iOS public API is the Swift-importable
-`StyledQrImageRenderer`. It returns a native `UIImage` that belongs in an ordinary UIKit view.
+1. Download `DalmaQR.xcframework.zip` and `DalmaQR.xcframework.sha256` from the [0.6.0 release](https://github.com/EugenePonomarev/dalma-qr/releases/tag/0.6.0). In the download directory, run `shasum -a 256 -c DalmaQR.xcframework.sha256` before extracting the ZIP.
+2. In Xcode, select the app target → General → Frameworks, Libraries, and Embedded Content. Add the extracted `DalmaQR.xcframework` and choose **Do Not Embed** for this static framework.
+3. Build the app with `import DalmaQR` in a Swift file in the app target. If Xcode cannot find the module, check that the framework is linked to that target.
 
-```swift
-let renderer = StyledQrImageRenderer()
-renderer.content = "https://eugeneponomarev.github.io/dalma-qr/"
-imageView.image = renderer.render(sizePoints: 240, scale: 0)
-```
+If you use [CocoaPods](installation.md#native-ios), skip the manual framework steps. When migrating, remove the old framework or pod and update the Swift imports.
 
-If generation returns `nil`, inspect `renderer.lastRenderError`; a blank value simply produces no
-image. The renderer keeps all QR encoding, styling, and safe-logo validation in the shared KMP
-library.
+### UIKit
 
-For a reusable native `UIImageView` and a SwiftUI `UIViewRepresentable`, add the ready-made
-`examples/ios/StyledQrCodeView.swift` file to the iOS app target, then use:
+Add this controller to your app target and present `WebsiteQrController()` from an existing view controller. The renderer returns a native image for a standard `UIImageView`.
 
 ```swift
-StyledQrCodeView(content: "https://eugeneponomarev.github.io/dalma-qr/")
-    .frame(width: 240, height: 240)
+import UIKit
+import DalmaQR
+
+final class WebsiteQrController: UIViewController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .systemBackground
+        let renderer = StyledQrImageRenderer()
+        renderer.content = "https://eugeneponomarev.github.io/dalma-qr/"
+        guard let image = renderer.render(sizePoints: 240, scale: 0) else {
+            print(renderer.lastRenderError ?? "No QR content")
+            return
+        }
+        let imageView = UIImageView(image: image)
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(imageView)
+        NSLayoutConstraint.activate([
+            imageView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            imageView.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            imageView.widthAnchor.constraint(equalToConstant: 240),
+            imageView.heightAnchor.constraint(equalToConstant: 240)
+        ])
+    }
+}
 ```
+
+Blank content produces no image. For a rendering failure, inspect `lastRenderError` and `lastRenderErrorCode`.
+
+### SwiftUI
+
+Copy [StyledQrCodeView.swift from tag 0.6.0](https://github.com/EugenePonomarev/dalma-qr/blob/0.6.0/examples/ios/StyledQrCodeView.swift) into your project and select the app in **Target Membership**. This adapter lives in your app. Importing the framework alone does not define `StyledQrCodeView`.
+
+```swift
+import SwiftUI
+import DalmaQR
+
+struct WebsiteQrScreen: View {
+    var body: some View {
+        StyledQrCodeView(content: "https://eugeneponomarev.github.io/dalma-qr/")
+            .frame(width: 240, height: 240)
+    }
+}
+```
+
+Use `WebsiteQrScreen()` in your existing SwiftUI view hierarchy. For either example, run the app and scan the code with another device. It should open the Dalma QR website.
 
 ### Safe configuration from Swift (0.4.0)
 

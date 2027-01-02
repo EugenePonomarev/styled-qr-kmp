@@ -2,15 +2,39 @@
 
 > Part of the [Dalma QR documentation](../README.md). Related: [Installation](installation.md) · [Parity](parity.md).
 
+## Requirements
+
+The npm package uses ES modules with an ES2015 compilation target and includes TypeScript `.d.mts` declarations. Browser examples and PNG export require browser DOM and Canvas APIs. Encoding, matrix decoding and SVG generation can also run in Node.js. Minimum browser, Node.js and TypeScript versions have not been established by a compatibility matrix.
+
 ## Web / npm
 
 For 0.6.0, replace `styled-qr-kmp-web` with `dalma-qr` in dependencies and imports. The JavaScript and TypeScript export names stay the same. Install the ES module from [npm](https://www.npmjs.com/package/dalma-qr).
 
 ```bash
-npm install dalma-qr
+npm install dalma-qr@0.6.0
 ```
 
-Use the options-based API in a browser application:
+### JavaScript in Node.js
+
+Save this example as `qr.mjs` in the project where you installed the package. Run `node qr.mjs` from that directory. The script writes `qr.svg` and refuses to overwrite an existing file. Open the SVG in a browser and scan it to visit the Dalma QR website.
+
+```javascript
+import { writeFileSync } from "node:fs";
+import { StyledQrOptions, renderStyledQrSvg } from "dalma-qr";
+
+const options = new StyledQrOptions();
+options.themeId = "fintech";
+options.errorCorrection = "H";
+
+const result = renderStyledQrSvg("https://eugeneponomarev.github.io/dalma-qr/", options);
+if (result.error != null) throw new Error(result.error.message);
+if (result.svg == null) throw new Error("No QR content");
+writeFileSync("qr.svg", result.svg, { flag: "wx" });
+```
+
+### TypeScript in a browser
+
+Use a project with a bundler that resolves npm imports. Add this image to the page and run the TypeScript module below after the image element is available. The QR code should appear in the image. For plain browser JavaScript, see the [README example](../README.md#web).
 
 ```html
 <img id="qr" alt="QR code" width="240" height="240">

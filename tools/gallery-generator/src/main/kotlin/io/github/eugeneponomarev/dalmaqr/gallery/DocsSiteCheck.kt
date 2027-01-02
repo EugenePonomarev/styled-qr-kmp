@@ -105,6 +105,12 @@ internal fun checkDocsSite(siteDirectory: Path) {
 
     require(Files.readString(root.resolve("sitemap.xml")) == siteMapXml()) { "Invalid sitemap.xml" }
     htmlByPage.forEach { (page, html) ->
+        val skip = html.indexOf("""<a class="skip-link" href="#main-content">""")
+        val header = html.indexOf("""<header class="site-bar">""")
+        val main = html.indexOf("""<main id="main-content" tabindex="-1">""")
+        require(skip >= 0 && skip < header && header < main) {
+            "$page: missing skip link before navigation or focusable main target"
+        }
         val url = canonicalUrl(page)
         require("""<link rel="canonical" href="$url">""" in html &&
                 """<meta property="og:url" content="$url">""" in html &&
@@ -277,6 +283,9 @@ internal fun docsUxViolations(page: String, html: String): List<String> = buildL
 }
 
 internal fun gettingStartedContentViolations(html: String): List<String> = buildList {
+    listOf("Android API 26", "Java 17", "iOS 13.0", "ES2015 target").forEach { requirement ->
+        if (!html.contains(requirement)) add("getting-started.html: missing platform requirement $requirement")
+    }
     val artifacts = Regex("""io\.github\.eugeneponomarev:dalma-qr-(core|android-view|compose):""")
         .findAll(html).map { it.groupValues[1] }.toSet()
     if (artifacts != setOf("core", "android-view", "compose")) {

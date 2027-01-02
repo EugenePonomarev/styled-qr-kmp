@@ -20,6 +20,14 @@
   system.addEventListener("change", render);
   document.addEventListener("DOMContentLoaded", () => {
     render();
+    // Preserve the Builder preset or theme encoded in the URL fragment.
+    document.querySelector(".skip-link")?.addEventListener("click", event => {
+      const main = document.getElementById("main-content");
+      if (!main) return;
+      event.preventDefault();
+      main.focus({ preventScroll: true });
+      main.scrollIntoView({ block: "start" });
+    });
     document.getElementById("appearance")?.addEventListener("click", () => {
       override = root.dataset.appearance === "dark" ? "light" : "dark";
       render();

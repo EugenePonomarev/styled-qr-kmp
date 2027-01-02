@@ -266,6 +266,7 @@ private fun sitePage(
         $extraHead
         </head>
         <body>
+          <a class="skip-link" href="#main-content">Skip to main content</a>
           <header class="site-bar">
             <a class="brand" href="index.html">
               <img class="brand-light" src="brand/mark-light.png" alt="" width="34" height="34"><img class="brand-dark" src="brand/mark-dark.png" alt="" width="34" height="34">
@@ -281,7 +282,7 @@ private fun sitePage(
               <a class="github" href="https://github.com/EugenePonomarev/dalma-qr">GitHub</a>
             </div>
           </header>
-          <main>
+          <main id="main-content" tabindex="-1">
         $content
           </main>
         $footer
@@ -402,7 +403,7 @@ private fun homeContent(version: String): String = """
               <span id="demo-language">Kotlin · Compose</span>
               <button id="copy-start" hidden>Copy code</button>
             </div>
-            <pre tabindex="0" aria-label="Example code"><code id="compose">StyledQrCode(
+            <pre tabindex="0" role="group" aria-label="Example code"><code id="compose">StyledQrCode(
     content = "${GalleryPayloads.projectUrl}",
     modifier = Modifier.size(240.dp),
     errorCorrection = QrErrorCorrectionLevel.H,
@@ -714,7 +715,7 @@ private fun gettingStartedContent(version: String): String = """
           Use Google’s Maven repository and Maven Central in
           <code>settings.gradle.kts</code>:
         </p>
-        <pre data-language="kts"><code>dependencyResolutionManagement {
+        <pre tabindex="0" data-language="kts"><code>dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
@@ -725,11 +726,12 @@ private fun gettingStartedContent(version: String): String = """
         <p>Add one dependency to your module’s <code>build.gradle.kts</code>, then sync Gradle.</p>
         <div data-platforms="compose">
         <h3 id="compose">Jetpack Compose<a class="heading-anchor" href="#compose" aria-label="Link to this section">#</a></h3>
-        <pre data-language="kts"><code>dependencies {
+        <p>Requires Android API 26 or newer. Java 17 bytecode. Reference Compose BOM: 2025.09.01.</p>
+        <pre tabindex="0" data-language="kts"><code>dependencies {
     implementation("io.github.eugeneponomarev:dalma-qr-compose:${escapeHtml(version)}")
 }</code></pre>
         <p>Paste this into a Kotlin file after the package declaration. Call <code>DalmaExample()</code> inside your screen’s composable.</p>
-        <pre data-language="kotlin"><code>import androidx.compose.runtime.Composable
+        <pre tabindex="0" data-language="kotlin"><code>import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -747,11 +749,12 @@ fun DalmaExample() {
         </div>
         <div data-platforms="views">
         <h3 id="views">Android Views and XML<a class="heading-anchor" href="#views" aria-label="Link to this section">#</a></h3>
-        <pre data-language="kts"><code>dependencies {
+        <p>Requires Android API 26 or newer. Java 17 bytecode.</p>
+        <pre tabindex="0" data-language="kts"><code>dependencies {
     implementation("io.github.eugeneponomarev:dalma-qr-android-view:${escapeHtml(version)}")
 }</code></pre>
         <p>Place this view inside a visible layout, for example a FrameLayout. Replace <code>app:qrContent</code> with your link.</p>
-        <pre data-language="xml"><code>&lt;io.github.eugeneponomarev.dalmaqr.android.StyledQrView
+        <pre tabindex="0" data-language="xml"><code>&lt;io.github.eugeneponomarev.dalmaqr.android.StyledQrView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="240dp"
@@ -761,11 +764,12 @@ fun DalmaExample() {
         </div>
         <div data-platforms="jvm">
         <h3 id="jvm">Kotlin / JVM<a class="heading-anchor" href="#jvm" aria-label="Link to this section">#</a></h3>
+        <p>Requires Java 17 or newer. Reference Kotlin version: 2.2.20.</p>
         <p>For a standalone Kotlin/JVM app, add core and run this file. It writes <code>qr.svg</code> in the working directory, replacing any existing file with that name.</p>
-        <pre data-language="kts"><code>dependencies {
+        <pre tabindex="0" data-language="kts"><code>dependencies {
     implementation("io.github.eugeneponomarev:dalma-qr-core:${escapeHtml(version)}")
 }</code></pre>
-        <pre data-language="kotlin"><code>import io.github.eugeneponomarev.dalmaqr.core.QrCodeGenerator
+        <pre tabindex="0" data-language="kotlin"><code>import io.github.eugeneponomarev.dalmaqr.core.QrCodeGenerator
 import io.github.eugeneponomarev.dalmaqr.render.SvgQrRenderer
 import io.github.eugeneponomarev.dalmaqr.theme.QrThemes
 
@@ -787,13 +791,14 @@ fun main() {
       <div class="docs-section" data-platforms="ios swiftui">
         <p class="eyebrow">iOS</p>
         <h2 id="ios">Render a native image.<a class="heading-anchor" href="#ios" aria-label="Link to this section">#</a></h2>
+        <p>CocoaPods deployment target: iOS 13.0. For direct integration, check the XCFramework deployment metadata.</p>
         <p>
           Download <a href="https://github.com/EugenePonomarev/dalma-qr/releases/download/${escapeHtml(version)}/DalmaQR.xcframework.zip">DalmaQR.xcframework.zip</a>. Add the extracted framework to your Xcode target and
           import <code>DalmaQR</code>.
         </p>
         <div data-platforms="ios">
         <p>For UIKit, add this file to your target and present <code>QRExampleViewController()</code> from an existing screen.</p>
-        <pre data-language="swift"><code>import UIKit
+        <pre tabindex="0" data-language="swift"><code>import UIKit
 import DalmaQR
 
 final class QRExampleViewController: UIViewController {
@@ -814,7 +819,7 @@ final class QRExampleViewController: UIViewController {
         <div data-platforms="swiftui">
         <h3 id="swiftui">SwiftUI<a class="heading-anchor" href="#swiftui" aria-label="Link to this section">#</a></h3>
         <p>Add <a href="https://github.com/EugenePonomarev/dalma-qr/blob/${escapeHtml(version)}/examples/ios/StyledQrCodeView.swift">StyledQrCodeView.swift</a> to your app target. Use this view inside <code>body</code>.</p>
-        <pre data-language="swift"><code>StyledQrCodeView(content: "${GalleryPayloads.projectUrl}")
+        <pre tabindex="0" data-language="swift"><code>StyledQrCodeView(content: "${GalleryPayloads.projectUrl}")
     .frame(width: 240, height: 240)</code></pre>
         </div>
         <p>
@@ -828,7 +833,7 @@ final class QRExampleViewController: UIViewController {
         <details>
           <summary>Install with CocoaPods</summary>
           <p>Add the pod to your Podfile, referencing the public release tag:</p>
-          <pre data-language="ruby"><code>pod "DalmaQR",
+          <pre tabindex="0" data-language="ruby"><code>pod "DalmaQR",
     :podspec => "https://raw.githubusercontent.com/EugenePonomarev/dalma-qr/${escapeHtml(version)}/DalmaQR.podspec"</code></pre>
           <p>Run <code>pod install</code> and open the generated <code>.xcworkspace</code>.
              To update, change the tag in the URL and run <code>pod update DalmaQR</code>.</p>
@@ -839,11 +844,12 @@ final class QRExampleViewController: UIViewController {
         <p class="eyebrow">WEB</p>
         <h2 id="web">Generate SVG in the browser.<a class="heading-anchor" href="#web" aria-label="Link to this section">#</a></h2>
         <p id="typescript">Install the ES module from npm.</p>
-        <pre data-language="bash"><code>npm install dalma-qr@${escapeHtml(version)}</code></pre>
+        <p>ES modules (ES2015 target), browser DOM APIs and bundled TypeScript declarations. Minimum browser and Node.js versions have not been established.</p>
+        <pre tabindex="0" data-language="bash"><code>npm install dalma-qr@${escapeHtml(version)}</code></pre>
 
         <p data-platforms="web">Use the JavaScript entry file in a bundled browser app. Run the example after the page body loads.</p>
         <p data-platforms="typescript">Use a <code>.ts</code> entry file with DOM types and a browser bundler. The examples use type inference. Run them after the page body loads.</p>
-        <pre data-language="js"><code>import {
+        <pre tabindex="0" data-language="js"><code>import {
   StyledQrOptions,
   renderStyledQrSvg,
 } from "dalma-qr";
@@ -881,7 +887,7 @@ if (result.svg != null) {
           The image is 512 × 512 pixels. Integer sizing keeps each QR module
           on whole pixels and leaves any extra space around the code.
         </p>
-        <pre data-language="js"><code>import {
+        <pre tabindex="0" data-language="js"><code>import {
   StyledQrOptions,
   StyledQrExportOptions,
   renderStyledQrPng,
@@ -1032,7 +1038,7 @@ private fun safetyContent(): String = """
         <h2 id="scanability">Check before you render.<a class="heading-anchor" href="#scanability" aria-label="Link to this section">#</a></h2>
         <p>The library can produce a scanability report (errors, warnings, measurements) before rendering.
            See the <a href="https://github.com/EugenePonomarev/dalma-qr#scanability-report">Scanability report</a> guide.</p>
-        <pre data-language="kotlin"><code>import io.github.eugeneponomarev.dalmaqr.core.QrCodeGenerator
+        <pre tabindex="0" data-language="kotlin"><code>import io.github.eugeneponomarev.dalmaqr.core.QrCodeGenerator
 import io.github.eugeneponomarev.dalmaqr.render.QrRasterRenderOptions
 import io.github.eugeneponomarev.dalmaqr.render.QrStyle
 import io.github.eugeneponomarev.dalmaqr.render.analyzeScanability
@@ -1040,7 +1046,7 @@ import io.github.eugeneponomarev.dalmaqr.render.analyzeScanability
 val code = QrCodeGenerator.encodeText("${GalleryPayloads.projectUrl}")
 val report = code.analyzeScanability(QrStyle(), QrRasterRenderOptions(sizePx = 300), logoIsRendered = false)
 report.warnings.forEach { println(it.message) }</code></pre>
-        <pre data-language="js"><code>import { analyzeStyledQrScanability, StyledQrScanabilityOptions, StyledQrExportOptions } from "dalma-qr";
+        <pre tabindex="0" data-language="js"><code>import { analyzeStyledQrScanability, StyledQrScanabilityOptions, StyledQrExportOptions } from "dalma-qr";
 
 const options = new StyledQrScanabilityOptions();
 options.output = new StyledQrExportOptions(300, "fit");

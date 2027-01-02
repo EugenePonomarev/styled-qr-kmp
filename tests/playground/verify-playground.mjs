@@ -141,6 +141,65 @@ const logoBytes = await readFile("build/docs-site/playground/logo.png");
 const dataUri = "data:image/png;base64," + logoBytes.toString("base64");
 const logo = { dataUri, sizeFraction: 0.16, paddingFraction: 0.02, backgroundShape: "rounded-square" };
 const stamped = createConfig({ ...base, gradient, logo, content: "https://eugeneponomarev.github.io/dalma-qr/" });
+
+
+for (const sample of [inherited, stamped, { ...stamped, minVersion: 10, maxVersion: 10 }]) {
+  for (const platform of platforms) {
+    const svg = generateExample(platform, withOutput(sample, null));
+    assert.doesNotMatch(svg.note, /controls PNG export/);
+    for (const size of PNG_SIZES) {
+      const png = generateExample(platform, withOutput(sample, size));
+      if (webPlatforms.includes(platform)) {
+        assert.ok(png.code.includes(`new StyledQrExportOptions(${size}, "integer-modules")`));
+        assert.match(png.code, /await renderStyledQrPng/);
+        assert.doesNotMatch(png.note, /controls PNG export/);
+      } else {
+        assert.equal(png.code, svg.code);
+        assert.ok(png.note.includes(`${size} px setting controls PNG export`));
+        const unit = platform === "android" ? "SVG" : swiftPlatforms.includes(platform) ? "240 points" : "240 dp";
+        assert.ok(png.note.includes(unit));
+        if (sample.logo) assert.equal(png.note.split(". ").at(-1), svg.note.split(". ").at(-1));
+      }
+    }
+  }
+}
+console.log("PNG export and native example dimensions: PASS");
+
+for (const platform of ["ios", "swiftui"]) {
+  for (const config of [inherited, stamped]) {
+    const original = generateExample(platform, config);
+    assert.match(original.code, /renderWithOptions\(/);
+    assert.match(original.code, /sizePoints: 240.0,/);
+    for (const [minVersion, maxVersion] of [[5, 40], [1, 12], [10, 10], [5, 15]]) {
+      const { code, note } = generateExample(platform, { ...config, minVersion, maxVersion });
+      assert.match(code, /renderWithRasterOptions\(/);
+      assert.ok(code.includes("sizeMode: .integermodules"));
+      assert.ok(code.includes(`logo: ${config.logo ? "logo" : "nil"},`));
+      assert.ok(code.includes(`minVersion: ${minVersion},`));
+      assert.ok(code.includes(`maxVersion: ${maxVersion}\n`));
+      assert.doesNotMatch(note, /automatic QR versions/);
+    }
+  }
+}
+for (const platform of ["android-view", "compose"]) {
+  for (const config of [inherited, stamped]) {
+    const original = generateExample(platform, config).code;
+    assert.match(original, platform === "compose" ? /StyledQrCode\(/ : /StyledQrView/);
+    for (const [minVersion, maxVersion] of [[5, 40], [1, 12], [10, 10], [5, 15]]) {
+      const { code, note } = generateExample(platform, { ...config, minVersion, maxVersion });
+      assert.match(code, /StyledQrBitmapRenderer\(\).renderWithOptions/);
+      assert.ok(code.includes(`minVersion = ${minVersion},`));
+      assert.ok(code.includes(`maxVersion = ${maxVersion},`));
+      assert.equal(code.includes("logo = logo,"), Boolean(config.logo));
+      assert.equal(code.includes("configuration.foregroundGradient"), Boolean(config.gradient));
+      assert.match(code, /setImageBitmap/);
+      assert.doesNotMatch(note, /automatic QR versions/);
+    }
+  }
+}
+console.log("Android View and Compose QR version bounds: PASS");
+console.log("UIKit and SwiftUI QR version bounds: PASS");
+
 assert.equal(adapter.scanability(stamped).logoIsRendered, true);
 assert.equal(adapter.scanability(inherited).logoIsRendered, false);
 assert.equal(withOutput(stamped, 512).logo, stamped.logo);
@@ -176,6 +235,138 @@ for (const [shape, name] of [["square", "Square"], ["rounded-square", "RoundedSq
   }
 }
 console.log("Native logo examples and theme inheritance: PASS");
+
+const asymmetricGradient = {
+  startColor: "#163859",
+  endColor: "#702461",
+  startX: 0.13,
+  startY: 0.27,
+  endX: 0.84,
+  endY: 0.91,
+};
+
+const gradientLogoConfig = createConfig({
+  ...base,
+  content: stamped.content,
+  gradient: asymmetricGradient,
+  logo: tintedLogo,
+  colors: { foreground: "#112244", foregroundAlpha: 0 },
+});
+
+const gradientLogoOptions = adapter.style(gradientLogoConfig);
+
+assert.equal(gradientLogoOptions.foregroundHex, null);
+assert.equal(gradientLogoOptions.foregroundAlpha, null);
+
+for (const key of ["startX", "startY", "endX", "endY"]) {
+  assert.equal(
+    gradientLogoOptions.foregroundGradient[key],
+    asymmetricGradient[key],
+    key,
+  );
+}
+
+for (const platform of platforms) {
+  for (const config of [
+    gradientLogoConfig,
+    withOutput(gradientLogoConfig, 1024),
+  ]) {
+    const { code, note } = generateExample(platform, config);
+
+    for (const key of ["startX", "startY", "endX", "endY"]) {
+      assert.ok(
+        code.includes(`${key} = ${asymmetricGradient[key]}`),
+        `${platform}: incorrect gradient ${key}`,
+      );
+    }
+
+    if (webPlatforms.includes(platform)) {
+      assert.ok(
+        code.includes('StyledQrGradientOptions("#163859", "#702461")'),
+        `${platform}: incorrect gradient stops`,
+      );
+    } else {
+      assert.ok(code.includes('startColorHex = "#163859"'), platform);
+      assert.ok(code.includes('endColorHex = "#702461"'), platform);
+    }
+
+    assert.doesNotMatch(code, /foregroundAlpha|foregroundHex/);
+    assert.ok(code.includes("sizeFraction = 0.16"), platform);
+    assert.ok(code.includes("paddingFraction = 0.02"), platform);
+    assert.ok(code.includes("backgroundAlpha = 128"), platform);
+    assert.ok(code.includes("cornerRadiusFraction = 0.35"), platform);
+    assert.ok(!code.includes(dataUri), platform);
+    assert.ok(!note.includes(dataUri), platform);
+  }
+}
+
+console.log("Gradient and logo parity across seven platforms: PASS");
+
+const themeParityCases = [
+  ["aurora", "Aurora"],
+  ["fintech", "Fintech"],
+  ["minimal", "Minimal"],
+  ["neon", "Neon"],
+  ["wedding", "Wedding"],
+  ["coffee", "Coffee"],
+  ["cyber", "Cyber"],
+];
+
+assert.deepEqual(
+  [...webThemeIds()],
+  themeParityCases.map(([id]) => id),
+  "Shared theme order changed; review Swift theme indexes",
+);
+
+for (const [index, [themeId, name]] of themeParityCases.entries()) {
+  const automatic = createConfig({ ...base, themeId });
+  const customized = createConfig({
+    ...base,
+    themeId,
+    moduleScale: 0.73,
+    quietZoneModules: 6,
+    colors: { foreground: "#123456" },
+  });
+
+  assert.equal(adapter.style(automatic).themeId, themeId);
+
+  for (const platform of platforms) {
+    const label = `${platform}/${themeId}`;
+    const original = generateExample(platform, automatic).code;
+    const modified = generateExample(platform, customized).code;
+
+    const themeReference = kotlinPlatforms.includes(platform)
+      ? `QrThemes.${name}.createStyle(`
+      : swiftPlatforms.includes(platform)
+        ? `QrThemes.shared.all[${index}]`
+        : `options.themeId = "${themeId}"`;
+
+    for (const code of [original, modified]) {
+      assert.ok(code.includes(themeReference), label);
+      assert.doesNotMatch(code, /QrThemes\.undefined|all\[undefined\]/, label);
+    }
+
+    assert.doesNotMatch(
+      original,
+      /\.(?:moduleShape|moduleScale|quietZoneModules|roundedModuleRadiusFraction|foregroundHex|foregroundAlpha|backgroundHex|foregroundGradient|functionPatternStyle)\s*=/,
+      label + ": automatic settings must inherit the theme",
+    );
+
+    assert.ok(modified.includes("moduleScale = 0.73"), label);
+    assert.ok(modified.includes("quietZoneModules = 6"), label);
+    assert.ok(modified.includes('foregroundHex = "#123456"'), label);
+
+    assert.doesNotMatch(
+      modified,
+      /\.(?:moduleShape|backgroundHex|roundedModuleRadiusFraction|functionPatternStyle)\s*=/,
+      label + ": unrelated settings must remain inherited",
+    );
+
+    assert.equal(generateExample(platform, automatic).code, original, label);
+  }
+}
+
+console.log("Theme selection and inheritance across seven platforms: PASS");
 assert.equal(adapter.style(tinted).logo.backgroundAlpha, 128);
 assert.equal(adapter.style(tinted).logo.backgroundHex, "#efdeff");
 assert.match(generateExample("web", tinted).code, /options.logo.cornerRadiusFraction = 0.35/);
@@ -497,7 +688,10 @@ const pngExample = withOutput(styled, 512);
 for (const platform of [...kotlinPlatforms, ...swiftPlatforms]) {
   const example = generateExample(platform, styled);
   assert.ok(example.language && example.note && example.code.includes("#103456"));
-  assert.deepEqual(generateExample(platform, pngExample), example);
+  const png = generateExample(platform, pngExample);
+  assert.deepEqual({ ...png, note: example.note }, example);
+  assert.ok(png.note.startsWith(example.note), platform);
+  assert.match(png.note, /512 px/, platform);
   assert.doesNotMatch(generateExample(platform, inherited).code, /foregroundHex =|moduleShape =/);
 }
 assert.match(generateExample("web", pngExample).code, /StyledQrExportOptions\(512,/);
@@ -552,10 +746,142 @@ for (const size of PNG_SIZES) {
 }
 assert.equal(calls, 1 + PNG_SIZES.length);
 
+{
+  const config = createConfig({ ...base, minVersion: 20, maxVersion: 20, quietZoneModules: 4, shape: "diamond" });
+  for (const mode of ["integer-modules", "fit"]) {
+    for (const size of [104, 105, 314, 315]) {
+      const options = adapter.scanability(config);
+      options.output = new StyledQrExportOptions(size, mode);
+      const report = analyzeStyledQrScanability(config.content, options).report;
+      const pitch = mode === "fit" ? size / 105 : Math.floor(size / 105);
+      assert.equal(report.isRenderable, size >= 105);
+      assert.equal(report.measurements.pixelsPerModule, size < 105 ? null : pitch);
+      assert.equal(report.warnings.length, 0);
+    }
+  }
+}
+console.log("Web raster pitch and renderability boundaries: PASS");
 function inspectStyle(input) {
   const config = createConfig({ ...base, ...input });
   return createChecks(config, adapter, analyzeStyledQrScanability)(config.output, true);
 }
+for (const input of [
+  { themeId: "neon" },
+  { themeId: "cyber", content: "a".repeat(300), sizePx: 1024 },
+  { shape: "diamond", content: "a".repeat(600), sizePx: 512 },
+]) {
+  const checks = inspectStyle(input);
+  assert.equal(checks.state, "Warning");
+  assert.match(checks.issues, /Diamond modules/);
+  assert.match(checks.details, /do not decode/);
+}
+assert.doesNotMatch(inspectStyle({ themeId: "neon", shape: "square" }).issues, /Diamond modules/);
+for (const [content, state] of [["", "Unavailable"], ["a".repeat(3000), "Error"]]) {
+  const checks = inspectStyle({ themeId: "neon", content });
+  assert.equal(checks.state, state);
+  assert.doesNotMatch(checks.issues, /Diamond modules/);
+}
+console.log("Diamond scanability guidance: PASS");
+
+{
+  const variants = [
+    [{ finderOuterShape: "diamond" }, "frame"],
+    [{ finderCenterShape: "diamond" }, "center"],
+    [{ finderOuterShape: "diamond", finderCenterShape: "diamond" }, "frame and center"],
+  ];
+  for (const themeId of webThemeIds()) {
+    const input = { themeId, shape: "square" };
+    for (const [overrides, layer] of variants) {
+      const checks = inspectStyle({ ...input, ...overrides });
+      assert.equal(checks.state, "Warning", themeId);
+      assert.ok(checks.issues.includes("Diamond finder " + layer + ":"), themeId);
+      assert.doesNotMatch(checks.issues, /Diamond modules/);
+    }
+    assert.doesNotMatch(inspectStyle(input).issues, /Diamond finder/);
+  }
+  const both = inspectStyle({ shape: "diamond", finderOuterShape: "diamond" });
+  assert.match(both.issues, /Diamond modules/);
+  assert.match(both.issues, /Diamond finder frame:/);
+  for (const content of ["", "a".repeat(3000)]) {
+    assert.doesNotMatch(inspectStyle({ content, finderCenterShape: "diamond" }).issues, /Diamond finder/);
+  }
+}
+console.log("Diamond finder overrides and reset: PASS");
+
+{
+  for (const themeId of ["neon", "cyber"]) {
+    for (const sizePx of [null, 256, 1024]) {
+      const input = { themeId, sizePx, content: "a".repeat(600) };
+      const original = inspectStyle(input);
+      assert.match(original.issues, /Try square modules/);
+      assert.equal(original.issues.includes("px per module"), sizePx === 256);
+      assert.equal(original.details.includes("A larger PNG"), sizePx !== null);
+      const square = inspectStyle({ ...input, shape: "square" });
+      assert.doesNotMatch(square.issues, /Try square modules/);
+      assert.equal(square.state, sizePx === 256 ? "Warning" : "Passed");
+    }
+  }
+  const custom = inspectStyle({ shape: "diamond", moduleScale: 1, finderOuterShape: "diamond" });
+  assert.match(custom.issues, /Try square modules/);
+  assert.match(custom.issues, /Diamond finder frame:/);
+}
+console.log("Diamond shape advice independent of PNG resolution: PASS");
+
+{
+  const input = { shape: "square", quietZoneModules: 4, sizePx: 256 };
+  for (const [minVersion, pixels] of [[40, 1], [20, 2], [15, 3]]) {
+    const config = createConfig({ ...base, ...input, minVersion });
+    const checks = createChecks(config, adapter, analyzeStyledQrScanability);
+    for (const expanded of [false, true]) {
+      const small = checks(config.output, expanded);
+      assert.equal(small.measurements.pixelsPerModule, pixels);
+      assert.equal(small.state, pixels < 3 ? "Warning" : "Passed");
+      assert.equal(small.issues.includes("px per module"), pixels < 3);
+      assert.equal(small.details.includes("PNG resolution"), pixels < 3);
+    }
+    for (const size of [1024, null]) {
+      assert.equal(checks(withOutput(config, size).output, true).state, "Passed");
+    }
+  }
+  const combined = inspectStyle({ ...input, shape: "diamond", minVersion: 20 });
+  assert.match(combined.issues, /Diamond modules/);
+  assert.match(combined.issues, /2 px per module/);
+  const invalid = inspectStyle({ ...input, quietZoneModules: 150 });
+  assert.equal(invalid.state, "Error");
+  assert.doesNotMatch(invalid.issues, /px per module/);
+}
+console.log("PNG resolution guidance and SVG isolation: PASS");
+
+{
+  const input = { shape: "square", sizePx: 256, quietZoneModules: 4 };
+  for (const [minVersion, size, pitch] of [[20, 512, 4], [40, 1024, 5]]) {
+    const config = createConfig({ ...base, ...input, minVersion });
+    let analyses = 0;
+    const check = createChecks(config, adapter, (...args) => {
+      analyses++;
+      return analyzeStyledQrScanability(...args);
+    });
+    const compact = check(config.output, false);
+    assert.equal(analyses, 1);
+    assert.ok(compact.issues.includes(`Try ${size} px (${pitch} px per module)`));
+    const expanded = check(config.output, true);
+    assert.equal(expanded.issues, compact.issues);
+    assert.equal(expanded.sizes.find(s => s.pixels >= 3).size, size);
+    assert.equal(check(withOutput(config, size).output, false).state, "Passed");
+  }
+  for (const char of ["a", "я"]) {
+    const report = inspectStyle({ ...input, content: char.repeat(600) });
+    const target = report.sizes.find(s => s.pixels >= 3);
+    assert.ok(report.issues.includes(`Try ${target.size} px (${target.pixels} px per module)`));
+  }
+  const wide = inspectStyle({ ...input, minVersion: 20, quietZoneModules: 40 });
+  assert.match(wide.issues, /Try 1024 px/);
+  const largest = inspectStyle({ ...input, sizePx: 2048, quietZoneModules: 400 });
+  assert.match(largest.issues, /No PNG preset/);
+  assert.doesNotMatch(largest.issues, /Try \d+ px/);
+}
+console.log("PNG size guidance from encoded matrix and quiet zone: PASS");
+
 const low = inspectStyle({ colors: { foreground: "#3eab36" } });
 assert.equal(low.state, "Warning");
 assert.match(low.issues, /2\.96:1/);
@@ -1168,7 +1494,36 @@ assert.match(elements["scanability-result"].textContent, /Enter content/);
 assert.equal(elements["check-state"].textContent, "Unavailable");
 assert.doesNotMatch(elements["scanability-result"].textContent, /Minimum contrast/);
 
-// Switching platforms must still work when content is empty.
+function assertCodeUnavailable() {
+  assert.equal(elements["generated-code"].textContent, "");
+  assert.equal(elements["code-language"].textContent, "");
+  assert.equal(elements["copy-code"].disabled, true);
+  assert.equal(elements["copy-status"].textContent, "");
+  assert.equal(elements.download.disabled, true);
+  assert.equal(elements.preview.hidden, true);
+}
+
+function checkInvalidPlatforms() {
+  const message = elements.status.textContent;
+  assert.ok(message);
+  for (const platform of platforms) {
+    elements["code-platform"].value = platform;
+    elements["code-platform"].dispatch("change");
+    assertCodeUnavailable();
+    assert.equal(elements.status.textContent, message);
+  }
+}
+
+assertCodeUnavailable();
+checkInvalidPlatforms();
+elements.content.value = "   ";
+elements.content.dispatch("input");
+assertCodeUnavailable();
+
+// Restore a valid payload before checking language-specific code and highlighting.
+elements.content.value = "https://example.com";
+elements.content.dispatch("input");
+assert.equal(elements["copy-code"].disabled, false);
 const platformCases = [
   ["android", "QrThemes.Aurora"],
   ["android-view", "StyledQrView"],
@@ -1189,6 +1544,7 @@ for (const [platform, expected] of platformCases) {
   elements["code-platform"].value = platform;
   elements["code-platform"].dispatch("change");
   assert.equal(elements.output.hidden, !["web", "typescript"].includes(platform));
+  assert.equal(elements["copy-code"].disabled, false);
   const source = elements["generated-code"].textContent;
   const tokens = tokenizeExample(source, platform);
   assert.equal(tokenText(tokens), source);
@@ -1254,6 +1610,47 @@ assert.ok(
   "Kotlin supplementary character escapes are missing",
 );
 
+assert.equal(elements["copy-code"].disabled, false);
+const previousEcc = elements.ecc.value;
+elements.ecc.value = "H";
+elements.ecc.dispatch("change");
+elements.content.value = "a".repeat(3000);
+elements.content.dispatch("input");
+assert.match(elements.status.textContent, /PayloadTooLong/);
+assertCodeUnavailable();
+checkInvalidPlatforms();
+elements["copy-code"].dispatch("click");
+await new Promise(resolve => setTimeout(resolve, 0));
+assertCodeUnavailable();
+for (const theme of ["minimal", "aurora"]) {
+  elements.theme.value = theme;
+  elements.theme.dispatch("change");
+  assertCodeUnavailable();
+}
+for (const size of ["512", ""]) {
+  elements.output.value = size;
+  elements.output.dispatch("change");
+  assertCodeUnavailable();
+}
+
+// The same content must recover when only the version limit changes.
+elements.content.value = "https://example.com/version-limit";
+elements.content.dispatch("input");
+assert.equal(elements["copy-code"].disabled, false);
+elements["max-version"].value = "1";
+elements["max-version"].dispatch("change");
+assert.match(elements.status.textContent, /PayloadTooLong/);
+assertCodeUnavailable();
+elements["max-version"].value = "40";
+elements["max-version"].dispatch("change");
+assert.equal(elements["copy-code"].disabled, false);
+assert.equal(elements.download.disabled, false);
+assert.match(elements["generated-code"].textContent, /version-limit/);
+elements.ecc.value = previousEcc;
+elements.ecc.dispatch("change");
+elements["code-platform"].value = "compose";
+elements["code-platform"].dispatch("change");
+
 // Oversized input should produce an error and remove the previous QR.
 elements.content.value = "x".repeat(4000);
 elements.content.dispatch("input");
@@ -1266,6 +1663,8 @@ assert.match(elements["scanability-result"].textContent, /PayloadTooLong/);
 assert.equal(elements["check-state"].textContent, "Error");
 assert.doesNotMatch(elements["scanability-result"].textContent, /Minimum contrast/);
 
+assertCodeUnavailable();
+
 // A valid value should recover after the error.
 elements.content.value = "https://example.com";
 elements.content.dispatch("input");
@@ -1275,7 +1674,41 @@ assert.equal(elements.download.disabled, false);
 assert.equal(previewSvg(), expectedSvg());
 assert.match(elements["scanability-result"].textContent, /No errors found/);
 
+assert.equal(elements["copy-code"].disabled, false);
+assert.match(elements["generated-code"].textContent, /example\.com/);
 console.log("Playground preview and platform checks: PASS");
+
+// Execute the generated ES module against the same local build as the preview.
+const parityModuleUrl = new URL("../../build/docs-site/web/dalma-qr-dalma-qr-web.mjs", import.meta.url);
+let webParityCount = 0;
+for (const [themeId] of themeParityCases) {
+  const custom = { gradient: asymmetricGradient, moduleScale: 0.73, quietZoneModules: 6 };
+  for (const [variant, overrides] of [
+    ["default", {}], ["custom", custom], ["logo", { ...custom, logo: tintedLogo }],
+  ]) {
+    const label = themeId + "/" + variant;
+    const config = createConfig({ content: stamped.content, themeId, errorCorrection: "H", ...overrides });
+    const preview = renderPreview(config, adapter, renderStyledQrSvg);
+    assert.ok(preview.svg?.includes("<svg"), label + ": " + preview.message);
+    const { code } = generateExample("web", config);
+    assert.ok(code.includes('from "dalma-qr"'), label);
+    // Keep console output local to each example, including asynchronous logo calls.
+    const source = [
+      "export const output = [];",
+      "const console = { log: value => output.push(value), error: (...args) => { throw Error(args.join(' ')); } };",
+      code.replace('from "dalma-qr"', () => "from " + JSON.stringify(parityModuleUrl.href)),
+    ].join("\n");
+    const example = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
+    if (config.logo) {
+      const result = await example.renderWithLogo(config.logo.dataUri);
+      assert.equal(result.svg, preview.svg, label + " return value");
+    }
+    assert.deepEqual(example.output, [preview.svg], label + " console output");
+    webParityCount++;
+  }
+}
+assert.equal(webParityCount, 21);
+console.log("Builder and generated JavaScript SVG parity: PASS (" + webParityCount + ")");
 
 if (process.argv.includes("--emit-kotlin")) {
   // Generate a real example with non-default settings and characters
@@ -1322,6 +1755,45 @@ if (process.argv.includes("--emit-kotlin")) {
   await mkdir(fixtureDirectory, { recursive: true });
 
   assert.match(generatedKotlin, /^fun renderQr\(\): String\? \{/m);
+
+  // Compare the exact UTF-8 SVG from Builder with the unmodified Kotlin example.
+  const { createHash } = await import("node:crypto");
+  let parityCount = 0;
+  for (const [themeId, name] of themeParityCases) {
+    for (const [variant, overrides] of [
+      ["Default", {}],
+      ["Custom", { gradient: asymmetricGradient, moduleScale: 0.73, quietZoneModules: 6 }],
+    ]) {
+      const config = createConfig({
+        content: "https://eugeneponomarev.github.io/dalma-qr/",
+        themeId, errorCorrection: "H", ...overrides,
+      });
+      const preview = renderPreview(config, adapter, renderStyledQrSvg);
+      const id = name + variant;
+      assert.ok(preview.svg?.includes("<svg"), id + ": " + preview.message);
+      const expected = createHash("sha256").update(preview.svg, "utf8").digest("hex");
+      const source = [
+        "package playground.generated.parity." + id.toLowerCase(),
+        "",
+        generateExample("android", config).code,
+        "",
+        "class SvgParity" + id + "Test {",
+        "    @kotlin.test.Test",
+        "    fun matchesBuilderSvg() {",
+        "        val svg = kotlin.test.assertNotNull(renderQr())",
+        '        val digest = java.security.MessageDigest.getInstance("SHA-256")',
+        "        val actual = java.util.HexFormat.of().formatHex(digest.digest(svg.encodeToByteArray()))",
+        '        kotlin.test.assertEquals("' + expected + '", actual, "Builder vs JVM: ' + id + '")',
+        "    }",
+        "}",
+        "",
+      ].join("\n");
+      await writeFile(new URL("SvgParity" + id + "Test.kt", fixtureDirectory), source);
+      parityCount++;
+    }
+  }
+  assert.equal(parityCount, 14);
+  console.log("Generated Builder/JVM SVG parity tests:", parityCount);
 
   const fixture = [
     "package playground.generated",
@@ -1434,6 +1906,13 @@ if (process.argv.includes("--emit-kotlin")) {
 
   await mkdir(viewFixtureDirectory, { recursive: true });
 
+  const boundedConfig = { ...tinted, minVersion: 10, maxVersion: 10 };
+  await writeFile(
+    new URL("GeneratedBoundedCompose.kt", composeFixtureDirectory),
+    "package playground.bounded\n\n" + generateExample("compose", boundedConfig).code + "\n",
+    "utf8",
+  );
+
   const viewFixture = [
     "package playground.generated",
     "",
@@ -1456,6 +1935,10 @@ if (process.argv.includes("--emit-kotlin")) {
     "    }",
     "}",
     "",
+    "class BoundedViewActivityFixture : Activity() {",
+    generateExample("android-view", boundedConfig).code.split(activityMarker)[1]
+      .split("\n").map(line => line ? "    " + line : "").join("\n"),
+    "}",
     "class GeneratedViewActivityFixture : Activity() {",
     "    fun configureGeneratedView() {",
     indentedActivityBody,
@@ -1514,7 +1997,7 @@ assert.ok(
   "Generated Swift theme configuration is missing",
 );
 
-for (const sample of [inherited, painted, tinted]) {
+for (const sample of [inherited, painted, tinted, boundedConfig, { ...inherited, minVersion: 5 }]) {
   const ui = generateExample("ios", sample).code;
   const swiftUI = generateExample("swiftui", sample).code;
   assert.equal(swiftUI.split("struct QrCodeView")[0], "import SwiftUI\n" + ui.split("func showQr")[0]);
@@ -1546,6 +2029,8 @@ await writeFile(
     swiftUIView.slice(swiftUIView.lastIndexOf("@MainActor")),
     ...extraSwift,
     swiftRenderer(tinted),
+    swiftRenderer(boundedConfig).replace("func makeQrImage(", "func makeBoundedLogoQrImage("),
+    swiftRenderer({ ...inherited, minVersion: 5 }).replace("func makeQrImage(", "func makeBoundedQrImage("),
     swiftRenderer(painted).replace("func makeQrImage()", "func makeGradientQrImage()"),
   ].join("\n\n") + "\n",
   "utf8",

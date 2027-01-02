@@ -1,3 +1,4 @@
+import { hasVersionBounds } from "./kotlin-style.mjs";
 import { makeWebCode } from "./javascript.mjs";
 import { makeAndroidCode } from "./kotlin.mjs";
 import { makeAndroidViewCode } from "./android-view.mjs";
@@ -6,8 +7,17 @@ import { makeSwiftCode } from "./swift.mjs";
 
 export function generateExample(platform, config) {
   const example = platformExample(platform, config);
-  if ((config.minVersion !== 1 || config.maxVersion !== 40) && ["android-view", "compose", "ios", "swiftui"].includes(platform)) {
-    example.note += " This convenience API uses automatic QR versions. Use the Kotlin core example or Web API for explicit version bounds.";
+  if (config.output?.format === "png") {
+    const sizing = {
+      android: "Kotlin Core returns SVG.",
+      "android-view": "The Android view measures 240 dp.",
+      compose: "The Compose example uses 240 dp.",
+      ios: "UIKit uses 240 points at the screen scale.",
+      swiftui: "SwiftUI uses 240 points at the screen scale.",
+    };
+    if (typeof sizing[platform] === "string") {
+      example.note += ` The ${config.output.sizePx} px setting controls PNG export. ${sizing[platform]}`;
+    }
   }
   if (config.logo) {
     const hints = {
@@ -50,13 +60,17 @@ function platformExample(platform, config) {
       return {
         language: "XML + Kotlin",
         code: makeAndroidViewCode(config),
-        note: "Add dalma-qr-android-view. The Kotlin section runs inside an Activity.",
+        note: hasVersionBounds(config)
+          ? "Add dalma-qr-android-view. Use ImageView in your Activity to preserve QR version bounds."
+          : "Add dalma-qr-android-view. The Kotlin section runs inside an Activity.",
       };
     case "compose":
       return {
         language: "Kotlin · Compose",
         code: makeComposeCode(config),
-        note: "Add dalma-qr-compose to use the Compose adapter.",
+        note: hasVersionBounds(config)
+          ? "Add dalma-qr-compose. AndroidView displays a bitmap with the selected QR version bounds."
+          : "Add dalma-qr-compose to use the Compose adapter.",
       };
     case "swiftui":
       return {

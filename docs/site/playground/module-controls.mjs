@@ -10,6 +10,10 @@ const themes = {
   cyber: { shape: "diamond", scale: 82 },
 };
 
+export function effectiveModuleShape(themeId, shape) {
+  return shape || themes[themeId].shape;
+}
+
 // The Web renderer shares a radius across rounded data and finder shapes.
 export function finderGeometry(themeId, outer, center) {
   const inherited = themeId === "coffee" ? "rounded-square" : themeId === "neon" ? "diamond" : null;
@@ -21,7 +25,7 @@ export function finderGeometry(themeId, outer, center) {
   };
 }
 
-export function percentControl(document, id, refresh) {
+export function percentControl(document, id, refresh, slide = refresh) {
   const slider = document.querySelector("#" + id);
   const number = document.querySelector("#" + id + "-number");
   const reset = document.querySelector("#" + id + "-reset");
@@ -48,7 +52,7 @@ export function percentControl(document, id, refresh) {
 
   slider.addEventListener("input", () => {
     override = Number(slider.value);
-    refresh();
+    slide();
   });
   number.addEventListener("input", () => {
     if (number.value === "" || !number.validity.valid) {
@@ -130,9 +134,9 @@ function quietZoneControl(document, refresh) {
   };
 }
 
-export function createModuleControls(document, refresh) {
-  const scale = percentControl(document, "module-scale", refresh);
-  const radius = percentControl(document, "corner-radius", refresh);
+export function createModuleControls(document, refresh, slide = refresh) {
+  const scale = percentControl(document, "module-scale", refresh, slide);
+  const radius = percentControl(document, "corner-radius", refresh, slide);
   const zone = quietZoneControl(document, refresh);
   const diamondTip = document.querySelector("#diamond-tip");
   const patterns = document.querySelector("#patterns");
@@ -157,7 +161,7 @@ export function createModuleControls(document, refresh) {
 
   function readModules(themeId, shape, finders) {
     const theme = themes[themeId];
-    const effectiveShape = shape || theme.shape;
+    const effectiveShape = effectiveModuleShape(themeId, shape);
     diamondTip.hidden = effectiveShape !== "diamond";
     scale.show(theme.scale);
     const geometry = finderGeometry(themeId, finders.finderOuterShape, finders.finderCenterShape);

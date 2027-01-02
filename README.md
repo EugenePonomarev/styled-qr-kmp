@@ -19,7 +19,7 @@ Check contrast and logo placement before exporting SVG or PNG. Your QR content s
 
 ## Add it to your app
 
-[Jetpack Compose](#jetpack-compose-on-android) · [Android XML](https://eugeneponomarev.github.io/dalma-qr/getting-started.html#views) · [iOS](#ios) · [Web](#web) · [Kotlin Core](#generate-an-svg-in-kotlin) · [Migrate from Styled QR KMP](docs/migration.md)
+[Jetpack Compose](#jetpack-compose-on-android) · [Android XML](https://eugeneponomarev.github.io/dalma-qr/getting-started.html#views) · [iOS](#ios) · [Web](#web) · [Kotlin/JVM](#generate-an-svg-in-kotlin) · [Migrate from Styled QR KMP](docs/migration.md)
 
 ### Jetpack Compose on Android
 
@@ -73,6 +73,15 @@ Need a camera scanner or a shared Compose UI across platforms? See [how the libr
 
 A logo can cover encoded data. Dalma QR keeps the logo clear of mandatory QR patterns and checks the Reed–Solomon error correction budget of **each affected block**. If the logo is too large, reduce its size or padding.
 
+## Platform requirements
+
+- Android: API 26 (Android 8.0) or newer; Java 17 bytecode.
+- Kotlin/JVM: Java 17 or newer.
+- iOS: CocoaPods deployment target iOS 13.0.
+- Web: ES modules (ES2015 target); TypeScript declarations included.
+
+See [installation and reference build configuration](docs/installation.md#platform-requirements) for details.
+
 ## Install
 
 For Jetpack Compose, use the [Android quick start](#jetpack-compose-on-android). For other targets, choose your platform below.
@@ -124,20 +133,41 @@ if (result.svg != null) {
 
 ### Generate an SVG in Kotlin
 
+In a Kotlin/JVM project with Java 17 or newer, add `mavenCentral()` to your dependency repositories and the core module to `build.gradle.kts`.
+
+```kotlin
+dependencies {
+    implementation("io.github.eugeneponomarev:dalma-qr-core:0.6.0")
+}
+```
+
+Save this as `src/main/kotlin/Main.kt` and run `main` from your IDE.
+
 ```kotlin
 import io.github.eugeneponomarev.dalmaqr.core.QrCodeGenerator
 import io.github.eugeneponomarev.dalmaqr.render.SvgQrRenderer
 import io.github.eugeneponomarev.dalmaqr.theme.QrThemes
+import java.nio.file.Files
+import java.nio.file.Path
 
-val qrCode = QrCodeGenerator.encodeText("https://eugeneponomarev.github.io/dalma-qr/")
-val style = QrThemes.Fintech.createStyle()
-val svg = SvgQrRenderer.render(qrCode, style)
+fun main() {
+    val qrCode = QrCodeGenerator.encodeText("https://eugeneponomarev.github.io/dalma-qr/")
+    val style = QrThemes.Fintech.createStyle()
+    val svg = SvgQrRenderer.render(qrCode, style)
+    val output = Files.createTempFile(Path.of("."), "dalma-qr-", ".svg")
+    Files.writeString(output, svg)
+    println(output.toRealPath())
+}
 ```
+
+Open the printed path in a browser and scan the QR code. It should open the Dalma QR website.
+To encode your own URL, change the argument to `encodeText` and run again.
 
 ### Platforms
 
 | Platform | Module / API | Use it in |
 | --- | --- | --- |
+| Kotlin/JVM | `dalma-qr-core` / `SvgQrRenderer` | [Generate an SVG](#generate-an-svg-in-kotlin) |
 | Android Views | `dalma-qr-android-view` / `StyledQrView` | Kotlin/Java code and XML layouts |
 | Android Compose | `dalma-qr-compose` / `StyledQrCode` | Jetpack Compose |
 | iOS UIKit | `dalma-qr-core` / `StyledQrImageRenderer` | UIKit code |

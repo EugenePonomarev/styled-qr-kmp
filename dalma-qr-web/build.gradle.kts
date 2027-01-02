@@ -8,6 +8,24 @@ plugins {
 val npmPackageVersion =
     providers.gradleProperty("VERSION_NAME")
 
+val npmReadmeTemplate = rootProject.layout.projectDirectory.file("docs/templates/npm-README.md.template")
+val npmReadme = layout.buildDirectory.file("generated/npm-docs/README.md")
+val generateNpmReadme = tasks.register("generateNpmReadme") {
+    val template = npmReadmeTemplate.asFile
+    val output = npmReadme
+    val version = npmPackageVersion
+    inputs.file(template)
+    inputs.property("version", version)
+    outputs.file(output)
+    doLast {
+        val text = template.readText()
+        check("{{VERSION_NAME}}" in text) { "Missing npm README version placeholder" }
+        val file = output.get().asFile
+        file.parentFile.mkdirs()
+        file.writeText(text.replace("{{VERSION_NAME}}", version.get()))
+    }
+}
+
 kotlin {
     explicitApi()
 
@@ -46,7 +64,7 @@ npmPublish {
         npmBin.set(nodeHome.file("node_modules/npm/bin/npm-cli.js"))
     }
 
-    readme.set(rootProject.file("README.md"))
+    readme.set(npmReadme)
 
     packages {
         named("js") {
@@ -91,10 +109,10 @@ npmPublish {
     }
 }
 
-// The npm package includes the root README. Only order tasks when both are requested.
+// Generate the npm-specific README before assembling the package.
 tasks.configureEach {
     if (name == "assembleJsPackage") {
-        mustRunAfter(":updateVersionedDocs")
+        dependsOn(generateNpmReadme)
     }
 }
 

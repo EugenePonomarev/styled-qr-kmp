@@ -311,6 +311,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .toolbar input:checked + span { background: #eeebff; color: #15151b; }
 #copy-code { margin-left: auto; flex: none; }
 #copy-code:hover { border-color: white; }
+#copy-code:focus-visible, .toolbar .choices input:focus-visible + span { outline-color: white; }
 pre { margin: 0; padding: 12px 24px 26px; overflow: auto; font-size: 14px; }
 @media (max-width: 540px) {
   .choices span { padding: 11px 8px; font-size: 13px; }
@@ -348,7 +349,7 @@ pre { margin: 0; padding: 12px 24px 26px; overflow: auto; font-size: 14px; }
 .logo-heading{justify-content:space-between;margin-bottom:14px}
 .logo-heading h2{margin:0;font-size:24px}
 #logos button{font-size:14px;padding:11px 14px;border-radius:10px}
-#logos #logo-reset{color:var(--accent);padding:0;border:0;background:none}
+#logos #logo-reset { color: var(--accent); min-height: 44px; padding: 0 8px; border: 0; background: none; }
 #logo-drop{border:1.5px dashed var(--line);background:var(--subtle);border-radius:14px;padding:18px 10px;text-align:center}
 #logo-drop.over{background:var(--selected)}
 #logo-selected,.logo-actions{justify-content:center}
@@ -442,7 +443,7 @@ pre { margin: 0; padding: 12px 24px 26px; overflow: auto; font-size: 14px; }
 #settings-panel summary { cursor: pointer; font-weight: 600; }
 .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr)); gap: 24px; padding-block: 20px 4px; }
 .settings-grid section { min-width: 0; }
-.settings-grid h3 { font-size: 17px; margin-bottom: 12px; }
+.settings-grid h2 { font-size: 17px; margin-bottom: 12px; }
 .settings-grid p, #settings-status { font-size: 14px; color: var(--muted); margin: 10px 0; overflow-wrap: anywhere; }
 #settings-status:empty { margin: 0; }
 .settings-grid input[type=text] { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: inherit; color: inherit; font: inherit; }
@@ -457,7 +458,7 @@ pre { margin: 0; padding: 12px 24px 26px; overflow: auto; font-size: 14px; }
 #logos #logo-choose { color: var(--on-ink); background: var(--ink); }
 #settings-panel summary { width: fit-content; }
 #settings-panel[open] summary { color: var(--accent); }
-.settings-grid h3, .settings-grid label { color: var(--ink); }
+.settings-grid h2, .settings-grid label { color: var(--ink); }
 .settings-grid input[type=text], .module-inputs input[type=number], .color-pair, textarea { border-color: var(--control-line); }
 @media (max-width: 410px) {
   header { gap: 12px 4px; }
@@ -485,5 +486,7 @@ pre { margin: 0; padding: 12px 24px 26px; overflow: auto; font-size: 14px; }
 @media (max-width: 760px) {
   .jump-links { display: flex; position: sticky; top: 0; z-index: 4; gap: 6px; background: var(--paper); padding: 8px 0; }
   .jump-links button { flex: 1; padding-inline: 6px; }
-  #content, #live-panel, #code-platform { scroll-margin-top: 88px; }
+  :root { scroll-padding-top: 88px; }
+  /* Keep the upload actions in view when moving to logo settings. */
+  #logo-settings :is(input, button) { scroll-margin-top: min(16vh, 144px); }
 }

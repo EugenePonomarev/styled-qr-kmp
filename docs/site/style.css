@@ -698,3 +698,9 @@ h2:hover .heading-anchor, h3:hover .heading-anchor, .heading-anchor:focus-visibl
 @media (min-width: 1024px) and (min-height: 600px) {
   .quick-preview { position: sticky; top: 24px; }
 }
+
+/* Allow long inline API identifiers to wrap on narrow screens.
+   Keep preformatted code blocks horizontally scrollable. */
+.prose :not(pre) > code {
+  overflow-wrap: anywhere;
+}

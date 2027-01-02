@@ -26,7 +26,7 @@ h1 em { font-style: normal; color: var(--accent); }
 .specimen #spec-meta { color: var(--muted); font-weight: 500; }
 .specimen .meta-toggle { border: 0; cursor: pointer; color: var(--accent); padding: 10px 16px; }
 .specimen .meta-toggle svg { width: 16px; height: 16px; fill: currentColor; }
-.specimen .live { position: absolute; top: 16px; left: 20px; font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); display: inline-flex; gap: 6px; align-items: center; }
+.specimen .live { position: absolute; top: 16px; left: 20px; font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink); display: inline-flex; gap: 6px; align-items: center; }
 .specimen .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 1.8s infinite; }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
 
@@ -34,7 +34,7 @@ h1 em { font-style: normal; color: var(--accent); }
 #chips button { font-size: .875rem; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); color: var(--muted); padding: 9px 15px; cursor: pointer; font-weight: 600; display: inline-flex; gap: 7px; align-items: center; }
 #chips button:hover { border-color: var(--accent); color: var(--ink); }
 #chips button[aria-pressed=true] { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
-#chips .n { font-size: .72rem; opacity: .7; font-variant-numeric: tabular-nums; }
+#chips .n { font-size: .72rem; font-variant-numeric: tabular-nums; }
 .view-ctrl { margin-left: auto; display: flex; align-items: center; gap: var(--s3); }
 .view-ctrl label { display: inline-flex; align-items: center; gap: 8px; font-size: .82rem; color: var(--muted); cursor: pointer; user-select: none; }
 .switch { position: relative; width: 38px; height: 22px; flex: none; }
@@ -50,6 +50,7 @@ h1 em { font-style: normal; color: var(--accent); }
 .section { padding: 44px 0 8px; scroll-margin-top: 70px; }
 .section-head { display: flex; align-items: baseline; gap: var(--s4); margin-bottom: var(--s5); }
 .section-head .num { font-size: .95rem; font-weight: 700; color: var(--hue, var(--accent)); font-variant-numeric: tabular-nums; }
+:root[data-appearance=dark] .section-head .num { color: var(--accent); }
 .section-head h2 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.1rem); letter-spacing: -.04em; }
 .section-head .rule { flex: 1; height: 1px; background: linear-gradient(90deg, var(--hue, var(--accent)), transparent); opacity: .4; align-self: center; min-width: 24px; }
 .section-head p { margin: 0; max-width: 320px; color: var(--muted); font-size: .88rem; text-align: right; }
@@ -80,7 +81,7 @@ h1 em { font-style: normal; color: var(--accent); }
 .compare p { margin: 0 0 var(--s4); color: var(--muted); font-size: .9rem; max-width: 640px; }
 .compare-stage { position: relative; aspect-ratio: 2.1; border-radius: var(--radius); overflow: hidden; background: #fff; border: 1px solid var(--line); touch-action: none; cursor: ew-resize; }
 .compare-stage .layer { position: absolute; inset: 0; display: grid; place-items: center; }
-.compare-stage .layer svg { height: 94%; width: auto; max-width: 48%; }
+.compare-stage .layer img { position: absolute; inset: 0; margin: auto; object-fit: contain; pointer-events: none; height: 94%; width: 100%; max-width: 48%; }
 .compare-stage .top { clip-path: inset(0 0 0 var(--split, 50%)); }
 .compare-stage .handle { position: absolute; top: 0; bottom: 0; left: var(--split, 50%); width: 2px; background: var(--accent); transform: translateX(-1px); z-index: 3; }
 .compare-stage .handle::after { content: "⇔"; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--on-ink); font-size: 15px; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
@@ -149,7 +150,7 @@ noscript .ns { display: block; width: var(--page); margin: 40px auto; padding: 2
 @media (max-width: 560px) {
   .tiles, .tiles.compact { grid-template-columns: 1fr; }
   .compare-stage { aspect-ratio: 1.4; }
-  .compare-stage .layer svg { max-width: 80%; }
+  .compare-stage .layer img { max-width: 80%; }
   .view-ctrl { margin-left: 0; width: 100%; justify-content: space-between; }
   .specimen .meta { gap: 6px; padding-inline: 8px; }
   .specimen .meta-pill { padding: 6px 10px; font-size: .72rem; }

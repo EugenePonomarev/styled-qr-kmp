@@ -14,6 +14,27 @@ class QrScanabilityReportTest {
     )
 
     @Test
+    fun rasterPitchAndRenderabilityAreIndependentOfBuilderAdvice() {
+        val code = qr(version = 20)
+        val style = QrStyle(moduleShape = QrModuleShape.Diamond, quietZoneModules = 4)
+        // 97 matrix modules plus two margins of four.
+        for (mode in listOf(QrRasterSizeMode.IntegerModules, QrRasterSizeMode.Fit)) {
+            for (size in listOf(104, 105, 314, 315)) {
+                val report = code.analyzeScanability(style, QrRasterRenderOptions(size, mode))
+                assertEquals(size >= 105, report.isRenderable)
+                assertTrue(report.warnings.isEmpty())
+                if (size < 105) {
+                    assertNull(report.measurements.pixelsPerModule)
+                    assertEquals(QrScanabilityIssueCode.INVALID_RENDER_PARAMETERS, report.errors.single().code)
+                } else {
+                    val pitch = if (mode == QrRasterSizeMode.Fit) size / 105.0 else (size / 105).toDouble()
+                    assertEquals(pitch, report.measurements.pixelsPerModule!!, 1e-10)
+                }
+            }
+        }
+    }
+
+    @Test
     fun defaultsAndSolidWarnings() {
         val code = qr()
         val normal = code.analyzeScanability(QrStyle())

@@ -1,5 +1,64 @@
 const formats = ["image/png", "image/jpeg", "image/webp"];
 
+const maxSide = 2048;
+export const logoLimitMessage = "Use a PNG, JPEG or WebP up to 5 MB and 2048 px per side.";
+
+function checkSize(width, height) {
+  if (width > maxSide || height > maxSide) throw new RangeError(logoLimitMessage);
+  if (!(width > 0 && height > 0)) throw new Error("Invalid logo dimensions");
+}
+
+// Read the encoded canvas before handing any user image to the browser decoder.
+function checkHeader(raw, type) {
+  const byte = i => raw.charCodeAt(i);
+  const be16 = i => byte(i) * 256 + byte(i + 1);
+  const be32 = i => be16(i) * 65536 + be16(i + 2);
+  const le24 = i => byte(i) + byte(i + 1) * 256 + byte(i + 2) * 65536;
+  if (type === "png" && raw.startsWith("\x89PNG\r\n\x1a\n") && raw.slice(12, 16) === "IHDR") {
+    return checkSize(be32(16), be32(20));
+  }
+  if (type === "jpeg" && raw.startsWith("\xff\xd8")) {
+    let i = 2;
+    while (i < raw.length && byte(i) === 255) {
+      while (byte(i) === 255) i++;
+      const marker = byte(i++);
+      if (marker === 0xda || marker === 0xd9) break;
+      const length = be16(i);
+      if (!(length >= 2 && i + length <= raw.length)) break;
+      // Start of frame markers, excluding DHT, JPG and DAC.
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+        if (length < 8) break;
+        return checkSize(be16(i + 5), be16(i + 3));
+      }
+      i += length;
+    }
+  }
+  if (type === "webp" && raw.startsWith("RIFF") && raw.slice(8, 12) === "WEBP") {
+    const chunk = raw.slice(12, 16);
+    if (chunk === "VP8X") return checkSize(le24(24) + 1, le24(27) + 1);
+    if (chunk === "VP8L" && byte(20) === 0x2f && raw.length >= 25) {
+      const bits = le24(21) + byte(24) * 16777216;
+      return checkSize((bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1);
+    }
+    if (chunk === "VP8 " && raw.length >= 30 && raw.slice(23, 26) === "\x9d\x01\x2a") {
+      return checkSize(byte(26) + (byte(27) & 63) * 256, byte(28) + (byte(29) & 63) * 256);
+    }
+  }
+  throw new Error("Invalid logo header");
+}
+
+export async function decodeLogo(uri, name = "Imported logo") {
+  const raw = atob(uri.split(",")[1]);
+  if (raw.length > 5_000_000) throw new RangeError(logoLimitMessage);
+  checkHeader(raw, uri.slice(11, uri.indexOf(";")));
+  const image = new Image();
+  image.src = uri;
+  await image.decode();
+  checkSize(image.naturalWidth, image.naturalHeight);
+  return identifyLogo({ dataUri: uri, name, demo: false,
+    dimensions: `${image.naturalWidth} × ${image.naturalHeight} px` });
+}
+
 function readImage(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -34,7 +93,7 @@ export async function identifyLogo(asset) {
   return original?.dataUri === asset.dataUri ? original : asset;
 }
 
-export function createLogoControls(document, refresh) {
+export function createLogoControls(document, refresh, slide = refresh) {
   const get = id => document.querySelector("#logo-" + id);
   const file = get("file");
   const drop = get("drop");
@@ -107,18 +166,12 @@ export function createLogoControls(document, refresh) {
     try {
       if (imageFile) {
         if (!formats.includes(imageFile.type) || imageFile.size > 5_000_000) throw new Error("Invalid logo file");
-        const image = new Image();
-        image.src = await readImage(imageFile);
-        await image.decode();
-        asset = await identifyLogo({
-          dataUri: image.src, name: imageFile.name, demo: false,
-          dimensions: `${image.naturalWidth} × ${image.naturalHeight} px`,
-        });
+        asset = await decodeLogo(await readImage(imageFile), imageFile.name);
       } else {
         asset = await dalmaLogo();
       }
     } catch {
-      if (request === revision) get("message").textContent = "Choose a valid PNG, JPEG or WebP up to 5 MB.";
+      if (request === revision) get("message").textContent = logoLimitMessage;
       return;
     }
     // A newer selection or reset takes precedence over a slow decode.
@@ -166,10 +219,12 @@ export function createLogoControls(document, refresh) {
     sync();
   });
   hex.addEventListener("blur", () => setColor(backgroundHex));
-  radius.addEventListener("input", sync);
-  opacity.addEventListener("input", sync);
-  size.addEventListener("input", sync);
-  padding.addEventListener("input", sync);
+  for (const control of [radius, opacity, size, padding]) {
+    control.addEventListener("input", () => {
+      updateLabels();
+      slide();
+    });
+  }
   get("remove").addEventListener("click", () => { reset(); refresh(); });
   get("reset").addEventListener("click", () => { reset(); refresh(); });
   document.querySelector("#reset").addEventListener("click", reset);

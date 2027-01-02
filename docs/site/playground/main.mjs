@@ -95,9 +95,9 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   const codePlatformGroup = document.querySelector("#code-platform");
   const codePlatformValue = () => codePlatformGroup.querySelector("input:checked").value;
 
-  const logoControls = createLogoControls(document, updatePreview);
+  const logoControls = createLogoControls(document, updatePreview, scheduleSliderPreview);
   const gradientControls = createGradientControls(document, updatePreview);
-  const colorControls = createColorControls(document, updatePreview);
+  const colorControls = createColorControls(document, updatePreview, scheduleSliderPreview);
 
   const preview = document.querySelector("#preview");
   const status = document.querySelector("#status");
@@ -117,7 +117,7 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   let describeChecks;
   let currentConfig;
 
-  const modules = createModuleControls(document, updatePreview);
+  const modules = createModuleControls(document, updatePreview, scheduleSliderPreview);
 
   const finders = createFinderControls(document, updatePreview, adapter, web.renderStyledQrSvg);
 
@@ -149,12 +149,19 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
     clearTimeout(copyTimer);
     copyCode.textContent = "Copy";
     const platform = codePlatformValue();
+    outputGroup.hidden = platform !== "web" && platform !== "typescript";
+    copyStatus.textContent = "";
+    copyCode.disabled = !currentSvg;
+    if (!currentSvg) {
+      generatedCode.textContent = "";
+      codeLanguage.textContent = "";
+      platformNote.textContent = "Enter valid QR content to generate code.";
+      return;
+    }
     const example = generateExample(platform, config);
     codeLanguage.textContent = example.language;
-    outputGroup.hidden = platform !== "web" && platform !== "typescript";
     generatedCode.textContent = example.code;
     platformNote.textContent = example.note;
-    copyStatus.textContent = "";
     highlight?.(generatedCode, platform);
   }
 
@@ -199,7 +206,50 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   }
 
   let record;
+  let previewTimer;
+  let previewDeadline;
+
+  function cancelPendingPreview() {
+    clearTimeout(previewTimer);
+    clearTimeout(previewDeadline);
+    previewTimer = previewDeadline = undefined;
+    preview.removeAttribute("aria-busy");
+  }
+
+  function flushPendingPreview() {
+    if (previewTimer !== undefined) updatePreview();
+  }
+
+  function scheduleSliderPreview() {
+    schedulePreview(60, 200);
+  }
+
+  function onContentInput(event) {
+    // Keep paste, IME, short edits, error recovery and programmatic updates immediate.
+    const typing = ["insertText", "deleteContentBackward", "deleteContentForward"].includes(event?.inputType);
+    if (!typing || event.isComposing || !currentSvg || content.value.length < 128 || !content.value.trim()) {
+      updatePreview();
+      return;
+    }
+    schedulePreview(105, 320);
+  }
+
+  function schedulePreview(delay, deadline) {
+    if (!generatedCode.ownerDocument || currentConfig?.colors?.foregroundAlpha === 0) return updatePreview();
+    // Keep control values and the undo group current on every input.
+    exporter.invalidate();
+    download.removeAttribute("aria-busy");
+    currentConfig = readConfig();
+    record?.();
+    preview.setAttribute("aria-busy", "true");
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(flushPendingPreview, delay);
+    // Bound the wait even during continuous input.
+    previewDeadline ??= setTimeout(flushPendingPreview, deadline);
+  }
+
   function updatePreview() {
+    if (previewTimer !== undefined) cancelPendingPreview();
     exporter.invalidate();
     download.removeAttribute("aria-busy");
     const config = readConfig();
@@ -207,10 +257,10 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
     record?.();
     finders.sync(config, modules.manualRadius());
 
-    updateCodeExample(config);
     const result = renderPreview(config, adapter, web.renderStyledQrSvg);
     currentSvg = result.svg;
     previewFailed = result.failed;
+    updateCodeExample(config);
     download.disabled = !currentSvg || config.colors?.foregroundAlpha === 0;
     preview.hidden = !currentSvg;
     if (generatedCode.ownerDocument) document.getElementById("expand-qr").disabled = download.disabled;
@@ -237,11 +287,12 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
     return config;
   }
 
-  async function downloadImage(size) {
+  async function downloadImage(size, button) {
     if (currentSvg == null || download.disabled) return;
     const selected = Array.from(outputGroup.querySelectorAll("input")).find(input => input.value === size);
     selected.checked = true;
     const config = selectOutput(size);
+    const restoreFocus = document.activeElement === button;
     download.disabled = true;
     download.setAttribute("aria-busy", "true");
     if (config.output.format === "png") {
@@ -250,11 +301,15 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
     const result = await exporter.download(config, currentSvg);
     if (!result) return;
     download.disabled = false;
+    if (restoreFocus && document.activeElement === document.body) {
+      button.focus({ preventScroll: true });
+    }
     download.removeAttribute("aria-busy");
     setStatus(result);
   }
 
   async function copyGeneratedCode() {
+    if (!currentSvg) return;
     const request = ++copyRevision;
     clearTimeout(copyTimer);
     try {
@@ -274,7 +329,7 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
     }, 2000);
   }
 
-  content.addEventListener("input", updatePreview);
+  content.addEventListener("input", onContentInput);
   theme.addEventListener("change", updatePreview);
   shapeGroup.addEventListener("change", updatePreview);
   eccGroup.addEventListener("change", updatePreview);
@@ -296,13 +351,17 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   });
   checks.addEventListener("toggle", () => updateScanability(currentConfig));
   for (const button of download.querySelectorAll("button[value]")) {
-    button.addEventListener("click", () => downloadImage(button.value));
+    button.addEventListener("click", () => downloadImage(button.value, button));
   }
   copyCode.addEventListener("click", copyGeneratedCode);
 
   updatePreview();
 
   if (generatedCode.ownerDocument) {
+    // Finish before export, copy, history or a change of output format.
+    for (const event of ["click", "change", "focusout", "pointerup", "pointercancel"]) {
+      document.addEventListener(event, flushPendingPreview, true);
+    }
     bindInspector(document, preview, () => currentConfig);
     record = bindHistory(document, { modules, colors: colorControls, gradient: gradientControls, logo: logoControls }, copyPlainText);
 

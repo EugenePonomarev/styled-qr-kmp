@@ -1,6 +1,5 @@
 // Dalma QR gallery — adaptive port of the approved mockup onto the shared engine.
-// Tiles use the committed, byte-verified gallery SVGs; the live specimen and the
-// comparison are rendered in the browser by the same Kotlin/JS engine as the Builder.
+// Tiles and comparison layers use gallery assets. The rotating specimen uses the Builder engine.
 // Recipes, measurements and Builder deep links come from gallery/manifest.json.
 import { createConfig } from "./config.mjs";
 import { createOptionsAdapter } from "./options.mjs";
@@ -233,14 +232,14 @@ export function initGallery(document) {
       const btn = document.createElement("button"); btn.type = "button";
       btn.setAttribute("aria-pressed", String(c.id === activeCat));
       btn.innerHTML = `${c.label} <span class="n">${n}</span>`;
-      btn.addEventListener("click", () => { activeCat = c.id; buildChips(); buildTiles(); specCache.clear(); if (specSheet) renderSpecimen(); });
+      btn.addEventListener("click", () => { activeCat = c.id; buildChips(); buildTiles(); });
       chips.append(btn);
     }
   }
 
   let observer;
   function observeReveals() {
-    if (reduceMotion || !("IntersectionObserver" in window)) {
+    if (reduceMotion || typeof IntersectionObserver !== "function") {
       document.querySelectorAll(".reveal").forEach(el => el.classList.add("in")); return;
     }
     observer?.disconnect();
@@ -266,17 +265,22 @@ export function initGallery(document) {
     }
   }
   const specCache = new Map();
+  let currentSpecimen;
   function renderSpecimen() {
     const theme = themeIds[specIndex];
+    const entry = cases.get("theme-" + theme);
+    const config = entry ? manifestToConfig(entry) : createConfig({ content: PROJECT_URL, themeId: theme, errorCorrection: "H" });
+    // The initial theme may already match the newly loaded manifest.
+    const key = JSON.stringify(config);
     let e = specCache.get(theme);
-    if (!e) {
-      const entry = cases.get("theme-" + theme);
-      const config = entry ? manifestToConfig(entry) : createConfig({ content: PROJECT_URL, themeId: theme, errorCorrection: "H" });
+    if (!e || e.key !== key || !e.svg) {
       const svg = web.renderStyledQrSvg(config.content, adapter.style(config)).svg;
       const m = createChecks(config, adapter, web.analyzeStyledQrScanability)(config.output, false).measurements;
-      e = { svg, meta: m ? `v${m.version} · ${m.matrixModules}×${m.matrixModules}` : "" };
+      e = { key, svg, meta: m ? `v${m.version} · ${m.matrixModules}×${m.matrixModules}` : "" };
       specCache.set(theme, e);
     }
+    if (currentSpecimen === e) return;
+    currentSpecimen = e;
     if (e.svg) specSheet.innerHTML = e.svg;
     get("spec-name").textContent = THEME_NAME[theme];
     get("spec-meta").textContent = e.meta;
@@ -307,43 +311,63 @@ export function initGallery(document) {
   }
 
   // ---- comparison (version 20, square vs circular + branded finders) ----
-  function compareSvg(circle) {
-    const config = createConfig({
-      content: PROJECT_URL, themeId: circle ? "fintech" : "minimal", errorCorrection: "H",
-      shape: circle ? "circle" : "square", moduleScale: 0.94, roundedModuleRadiusFraction: 0.22,
-      functionPatternStyle: "preserve-all", quietZoneModules: 4,
-      colors: { foreground: circle ? "#0b3a82" : "#171717", background: "#ffffff" },
-      ...(circle ? { finderOuterShape: "rounded-square", finderCenterShape: "circle", finderOuterColorHex: "#0b3a82", finderCenterColorHex: "#6d28d9" } : {}),
-    });
-    const options = adapter.style(config); options.minVersion = 20; options.maxVersion = 20;
-    return web.renderStyledQrSvg(config.content, options).svg;
-  }
-  function saveSvg(svg, name) {
-    if (!svg) return;
-    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
-    const a = document.createElement("a"); a.href = url; a.download = name; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
   const stage = get("compare-stage");
-  let cmpA = null, cmpB = null;
+  const layers = [
+    { id: "a", src: "gallery/story-square.svg", name: "cozy-square.svg", label: "Square" },
+    { id: "b", src: "gallery/story-circle.svg", name: "cozy-circle.svg", label: "Circular" },
+  ];
   function setSplit(v) { stage.style.setProperty("--split", v + "%"); get("cmp-pct").textContent = v + "%"; }
+  let observeComparison;
   if (stage) {
-    cmpA = compareSvg(false); cmpB = compareSvg(true);
-    get("cmp-a").innerHTML = cmpA ?? ""; get("cmp-b").innerHTML = cmpB ?? "";
+    // Decode the static artwork without creating thousands of inline SVG nodes.
+    let comparisonObserver;
+    let started = false;
+    function ensureComparison() {
+      if (started) return;
+      started = true;
+      comparisonObserver?.disconnect();
+      for (const { id, src, label } of layers) {
+        const image = document.createElement("img");
+        image.alt = label + " QR code";
+        image.draggable = false;
+        image.decoding = "async";
+        image.src = src;
+        get("cmp-" + id).replaceChildren(image);
+      }
+    }
+    if (typeof IntersectionObserver === "function") {
+      comparisonObserver = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) ensureComparison();
+      }, { rootMargin: "600px 0px" });
+      // Before the tiles exist the stage can briefly be above the fold.
+      observeComparison = () => {
+        if (!started) comparisonObserver.observe(stage);
+      };
+    } else {
+      ensureComparison();
+    }
     setSplit(50);
     const range = get("cmp-range");
-    range.addEventListener("input", () => setSplit(Number(range.value)));
+    range.addEventListener("focus", ensureComparison);
+    range.addEventListener("input", () => { ensureComparison(); setSplit(Number(range.value)); });
     let dragging = false;
     const move = clientX => {
       const rect = stage.getBoundingClientRect();
       const v = Math.max(0, Math.min(100, Math.round((clientX - rect.left) / rect.width * 100)));
       range.value = String(v); setSplit(v);
     };
-    stage.addEventListener("pointerdown", e => { dragging = true; stage.setPointerCapture(e.pointerId); move(e.clientX); });
+    stage.addEventListener("pointerdown", e => { ensureComparison(); dragging = true; stage.setPointerCapture(e.pointerId); move(e.clientX); });
     stage.addEventListener("pointermove", e => { if (dragging) move(e.clientX); });
     stage.addEventListener("pointerup", () => { dragging = false; });
-    get("cmp-save-a").addEventListener("click", () => { saveSvg(cmpA, "cozy-square.svg"); toast("Square SVG saved"); });
-    get("cmp-save-b").addEventListener("click", () => { saveSvg(cmpB, "cozy-circle.svg"); toast("Circular SVG saved"); });
+    for (const { id, src, name, label } of layers) {
+      get("cmp-save-" + id).addEventListener("click", () => {
+        const link = document.createElement("a");
+        link.href = src;
+        link.download = name;
+        link.click();
+        toast(label + " SVG download started");
+      });
+    }
   }
 
   // ---- spec dialog ----
@@ -430,6 +454,8 @@ export function initGallery(document) {
   get("spec-next")?.addEventListener("click", () => step(1));
   dialog?.addEventListener("click", e => { if (e.target === dialog) dialog.close(); });
 
+  // A stalled manifest must not leave the comparison blank indefinitely.
+  const comparisonFallback = observeComparison && setTimeout(observeComparison, 2000);
   fetch("gallery/manifest.json").then(r => { if (!r.ok) throw new Error("manifest"); return r.json(); })
     .then(data => {
       for (const c of data.cases) cases.set(c.id, c);
@@ -438,9 +464,13 @@ export function initGallery(document) {
       if (range && versions.length) {
         range.textContent = `v${Math.min(...versions)}–${Math.max(...versions)}`;
       }
-      buildChips(); buildTiles(); specCache.clear();
+      buildChips(); buildTiles();
       if (specSheet) renderSpecimen();
     })
-    .catch(() => { get("count").textContent = "Examples load from gallery/manifest.json"; observeReveals(); });
+    .catch(() => { get("count").textContent = "Examples load from gallery/manifest.json"; observeReveals(); })
+    .finally(() => {
+      clearTimeout(comparisonFallback);
+      observeComparison?.();
+    });
   observeReveals();
 }

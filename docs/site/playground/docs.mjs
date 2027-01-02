@@ -45,6 +45,16 @@ function createLiveRegion() {
 /* --- Code blocks: language tag + Copy button ------------------------------- */
 
 function enhanceCodeBlocks(announce) {
+  // Keep the HTML keyboard fallback when ResizeObserver is unavailable.
+  const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(entries => {
+    for (const { target } of entries) {
+      if (target.scrollWidth > target.clientWidth || target.scrollHeight > target.clientHeight) {
+        target.tabIndex = 0;
+      } else {
+        target.removeAttribute("tabindex");
+      }
+    }
+  });
   const blocks = [];
   for (const pre of document.querySelectorAll("pre")) {
     if (pre.closest(".code-frame")) continue;
@@ -58,6 +68,7 @@ function enhanceCodeBlocks(announce) {
     frame.className = "code-frame";
     pre.replaceWith(frame);
     frame.appendChild(pre);
+    observer?.observe(pre);
 
     const tools = document.createElement("div");
     tools.className = "code-tools";

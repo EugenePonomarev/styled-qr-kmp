@@ -362,13 +362,40 @@ Native results expose `QrRenderErrorCode`; Web results expose its entry name
 as a string. Swift imports the enum cases using names such as `.invalidstyle`
 and `.payloadtoolong`.
 
+### Recovering from a failed render
+
+Clear the previous QR image whenever the current request fails or returns empty.
+Otherwise a user could scan a valid code for the previous payload. Use the error
+code to choose a recovery action. Message text can change between releases.
+
+| Code | What to try |
+| --- | --- |
+| `InvalidStyle` | Reset the invalid override. A logo fraction outside the allowed range fails here, before placement is checked. |
+| `InvalidRenderParameters` | Check the version range and output size. For raster output, allow at least one pixel per module including the quiet zone. This only establishes that the image can be rendered. |
+| `PayloadTooLong` | Shorten the content or raise a restrictive maximum QR version. Increasing PNG dimensions alone cannot increase payload capacity. |
+| `LogoValidationFailed` | Check the logo data, then reduce the logo or its padding. Try the same content without a logo. |
+| `RenderFailed` | Check the rendering backend and record the platform and error code without logging the payload. |
+
+These codes apply to the result APIs listed above. For Kotlin Core,
+`QrCodeGenerator.encodeText` throws `IllegalArgumentException` for invalid
+version bounds or content that does not fit. Validate bounds first and handle
+the exception at the encoding call. A directly constructed `QrStyle` can
+also fail before rendering.
+
+On Android, `StyledQrView.lastRenderError` provides a message after rendering.
+The Compose `StyledQrCode` adapter has no error callback. Use
+`StyledQrBitmapRenderer.renderWithOptions` when the UI needs a structured
+result. On iOS, use the image result or inspect `lastRenderErrorCode` after
+calling `render`.
+
 For example, handle a browser PNG result explicitly:
 
 ```typescript
 const result = await renderParityQr(logoDataUri);
 
 if (result.error) {
-  console.error(result.error.code, result.error.message);
+  imageElement.removeAttribute("src");
+  console.error(result.error.code);
 } else if (result.isEmpty) {
   imageElement.removeAttribute("src");
 } else if (result.dataUri != null) {

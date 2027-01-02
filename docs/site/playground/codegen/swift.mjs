@@ -117,15 +117,26 @@ export function makeSwiftCode(config, { swiftUI = false } = {}) {
     );
   }
 
+  const bounded = config.minVersion !== 1 || config.maxVersion !== 40;
+  const method = bounded ? "renderWithRasterOptions" : "renderWithOptions";
   lines.push(
     "",
-    "    return StyledQrImageRenderer().renderWithOptions(",
+    `    return StyledQrImageRenderer().${method}(`,
     "        content: content,",
     "        options: options,",
-    "        sizePoints: 240.0,",
+    ...(bounded ? [
+      "        output: QrRasterRenderOptions(",
+      "            sizePx: Int32((240.0 * UIScreen.main.scale).rounded()),",
+      "            sizeMode: .integermodules",
+      "        ),",
+    ] : ["        sizePoints: 240.0,"]),
     `        errorCorrection: .${config.errorCorrection.toLowerCase()},`,
     "        scale: 0.0,",
-    config.logo ? "        logo: logo" : "        logo: nil",
+    `        logo: ${config.logo ? "logo" : "nil"}${bounded ? "," : ""}`,
+    ...(bounded ? [
+      `        minVersion: ${config.minVersion},`,
+      `        maxVersion: ${config.maxVersion}`,
+    ] : []),
     "    )",
     "}",
     "",

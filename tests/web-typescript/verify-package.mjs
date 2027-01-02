@@ -167,6 +167,36 @@ try {
     }
   }
 
+  const readme = readFileSync(join(installed, "README.md"), "utf8");
+  const template = readFileSync(join(root, "docs/templates/npm-README.md.template"), "utf8");
+  if (readme.replaceAll("\r\n", "\n") !== template.replaceAll("{{VERSION_NAME}}", actual.version).replaceAll("\r\n", "\n")) {
+    throw new Error("Packed npm README differs from its versioned template");
+  }
+  if (!readme.includes("npm install dalma-qr@" + actual.version) || /jitpack/i.test(readme)) {
+    throw new Error("Invalid npm README installation or badge");
+  }
+  for (const match of readme.matchAll(/\]\(([^)]+)\)/g)) {
+    if (!match[1].startsWith("https://")) {
+      throw new Error("Non-absolute README link: " + match[1]);
+    }
+  }
+  const examples = [...readme.matchAll(/```(javascript|typescript)\r?\n([\s\S]*?)```/g)];
+  if (examples.filter(m => m[1] === "javascript").length !== 1 ||
+      examples.filter(m => m[1] === "typescript").length !== 2) {
+    throw new Error("Unexpected npm README example count");
+  }
+  for (const [index, example] of examples.entries()) {
+    const extension = example[1] === "javascript" ? "mjs" : "mts";
+    const name = `readme-${index}.${extension}`;
+    writeFileSync(join(workspace, name), example[2], "utf8");
+    if (extension === "mjs") runNode([join(workspace, name)], workspace);
+    else {
+      runNode([join(workspace, "node_modules/typescript/bin/tsc"), "--strict", "--target", "ES2022", "--module", "NodeNext", "--outDir", "readme-dist", name], workspace);
+      runNode([join(workspace, "readme-dist", `readme-${index}.mjs`)], workspace);
+    }
+  }
+  console.log("Packed npm README and executable examples: PASS");
+
   for (const entry of readdirSync(assembled, { withFileTypes: true })) {
     if (!entry.isFile()) continue;
 

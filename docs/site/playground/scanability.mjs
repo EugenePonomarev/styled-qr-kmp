@@ -1,4 +1,5 @@
 import { PNG_SIZES, withOutput } from "./config.mjs";
+import { effectiveModuleShape } from "./module-controls.mjs";
 
 function unavailable(details, issues = details, state = "Unavailable") {
   return { state, details, issues, metrics: "", density: "" };
@@ -91,11 +92,45 @@ export function createChecks(config, adapter, analyze) {
     const messages = [...report.errors, ...report.warnings]
       .map(issue => guidance(issue, contrast, measurements));
     if (smallMargin) messages.push("Leave at least 4 clear modules on each side.");
+    // Builder heuristic for integer PNG exports. This is not a decoder limit.
+    const pixels = measurements.pixelsPerModule;
+    const targetPitch = 3;
+    const lowResolution = !errors && output.format === "png" && pixels > 0 && pixels < targetPitch;
+    if (lowResolution) {
+      // IntegerModules includes both margins. Avoid extra analyses in compact mode.
+      const modules = measurements.matrixModules + 2 * measurements.quietZoneModules;
+      const size = PNG_SIZES.find(px => px > output.sizePx && px >= modules * targetPitch);
+      const advice = size
+        ? `Try ${size} px (${Math.floor(size / modules)} px per module).`
+        : `No PNG preset reaches ${targetPitch} px per module. Try SVG or reduce the module count.`;
+      messages.push(`This PNG has only ${pixels} px per module. ${advice} Test at the intended display or print size.`);
+    }
+    const diamond = !errors && effectiveModuleShape(config.themeId, config.modules.shape) === "diamond";
+    if (diamond) {
+      messages.push("Diamond modules can be harder to scan. Try square modules if detection is slow, then test at the intended size.");
+    }
+    // Inherited diamonds already have module guidance. Explicit finder overrides
+    // can also be selected independently on a non-diamond design.
+    if (!errors) {
+      const frame = config.finders.outer.shape === "diamond";
+      const center = config.finders.center.shape === "diamond";
+      if (frame || center) {
+        const layer = frame && center ? "frame and center" : frame ? "frame" : "center";
+        messages.push(`Diamond finder ${layer}: test scanning on your target devices. If detection is slow, try square finder shapes.`);
+      }
+    }
     const state = errors ? "Error" : messages.length ? "Warning" : contrast === null ? "Unavailable" : "Passed";
     const lines = [];
     if (state === "Passed") lines.push("No errors found in the checks performed.");
     for (const issue of report.errors) lines.push(`Error: ${issue.code}`);
     for (const issue of report.warnings) lines.push(`Warning: ${issue.code}`);
+    if (lowResolution) lines.push("Builder tip: Low PNG resolution can make individual modules harder to distinguish.");
+    if (diamond) {
+      const tip = output.format === "png"
+        ? "A larger PNG can improve resolution, but it keeps the same module shape."
+        : "Test the SVG at its final display or print size.";
+      lines.push(`Builder tip: These checks do not decode the image. ${tip}`);
+    }
     lines.push(`QR version: ${measurements.version} (${measurements.matrixModules} × ${measurements.matrixModules} modules)`);
     lines.push(`Quiet zone: ${measurements.quietZoneModules} modules per side`);
     if (measurements.quietZoneModules < 4) {

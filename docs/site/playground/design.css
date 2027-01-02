@@ -61,6 +61,18 @@
   --selected: var(--subtle);
 }
 body { margin: 0; background: var(--paper); color: var(--ink); font: var(--body)/1.5 var(--sans); }
+.skip-link {
+  position: fixed;
+  inset: 0.75rem auto auto 0.75rem;
+  z-index: 1000;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--paper);
+  color: var(--ink);
+  transform: translateY(calc(-100% - 2rem));
+}
+.skip-link:focus { transform: none; }
+
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .dalma-grid { display: grid; gap: var(--s5); grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); }
 .dalma-card { padding: var(--s5); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); }

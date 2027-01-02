@@ -4,9 +4,15 @@
 
 Follow the [Maven Central setup](installation.md#maven-central) and replace `<version>` with the Dalma QR version you use, for example `0.6.0`.
 
+Choose [Android View or XML](#android-view-and-xml) for a View layout or [Jetpack Compose](#jetpack-compose) for a composable screen. Add only the dependency for your chosen UI.
+
+## Requirements
+
+Android API 26 (Android 8.0) or newer. The Android artifacts target Java 17 bytecode. See the [reference build configuration](installation.md#reference-build-configuration) for Kotlin, AGP, compileSdk and Compose versions.
+
 ## Android View and XML
 
-Add the Android View module, then create `StyledQrView` exactly as any other Android view:
+Add the View module to your app’s `build.gradle.kts`.
 
 ```kotlin
 dependencies {
@@ -14,11 +20,22 @@ dependencies {
 }
 ```
 
-In your Android source file
+Add this helper to a Kotlin file in your app. Place the imports after the package declaration.
 
 ```kotlin
-val qrView = StyledQrView(context).apply {
-    setQrCode(
+import android.app.Activity
+import android.view.Gravity
+import android.widget.FrameLayout
+import io.github.eugeneponomarev.dalmaqr.android.StyledQrView
+import io.github.eugeneponomarev.dalmaqr.core.QrErrorCorrectionLevel
+import io.github.eugeneponomarev.dalmaqr.render.QrColor
+import io.github.eugeneponomarev.dalmaqr.render.QrFunctionPatternStyle
+import io.github.eugeneponomarev.dalmaqr.render.QrModuleShape
+import io.github.eugeneponomarev.dalmaqr.render.QrStyle
+
+fun Activity.showQrCode() {
+    val qrView = StyledQrView(this)
+    qrView.setQrCode(
         content = "https://eugeneponomarev.github.io/dalma-qr/",
         errorCorrection = QrErrorCorrectionLevel.H,
         style = QrStyle(
@@ -28,24 +45,38 @@ val qrView = StyledQrView(context).apply {
             functionPatternStyle = QrFunctionPatternStyle.MatchDataModules,
         ),
     )
+    val size = (240 * resources.displayMetrics.density).toInt()
+    val root = FrameLayout(this)
+    root.addView(qrView, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
+    setContentView(root)
 }
 ```
 
-The same component supports XML. Its `qrLogo` attribute accepts a bitmap, vector, or other Android
+Call `showQrCode()` after `super.onCreate(savedInstanceState)` in a dedicated Activity. This replaces its content. In an existing layout, add the view to its parent instead.
+
+### XML layout
+
+Alternatively, save the following layout as `res/layout/activity_qr.xml` and call `setContentView(R.layout.activity_qr)` in your Activity. The optional `qrLogo` attribute accepts a bitmap, vector, or other Android
 drawable resource. Its logo area is still validated by the shared renderer.
 
 ```xml
-<io.github.eugeneponomarev.dalmaqr.android.StyledQrView
+<FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="240dp"
-    android:layout_height="240dp"
-    app:qrContent="https://eugeneponomarev.github.io/dalma-qr/"
-    app:qrErrorCorrection="h"
-    app:qrForegroundColor="#14532D"
-    app:qrModuleShape="circle"
-    app:qrModuleScale="0.92"
-    app:qrFunctionPatternStyle="matchDataModules" />
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <io.github.eugeneponomarev.dalmaqr.android.StyledQrView
+        android:layout_gravity="center"
+        android:layout_width="240dp"
+        android:layout_height="240dp"
+        app:qrContent="https://eugeneponomarev.github.io/dalma-qr/"
+        app:qrErrorCorrection="h"
+        app:qrForegroundColor="#14532D"
+        app:qrModuleShape="circle"
+        app:qrModuleScale="0.92"
+        app:qrFunctionPatternStyle="matchDataModules" />
+</FrameLayout>
 ```
 
 A safe foreground gradient can also be configured directly from XML:
@@ -93,19 +124,33 @@ dependencies {
 }
 ```
 
-In your Android source file
+In a Compose-enabled app, add this function to a Kotlin file and call `WebsiteQr()` from your screen’s composable.
 
 ```kotlin
-StyledQrCode(
-    content = "https://eugeneponomarev.github.io/dalma-qr/",
-    modifier = Modifier.size(240.dp),
-    style = QrStyle(
-        foreground = QrColor.fromHex("#143A5A"),
-        moduleShape = QrModuleShape.RoundedSquare,
-        moduleScale = 0.92,
-    ),
-)
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.eugeneponomarev.dalmaqr.compose.StyledQrCode
+import io.github.eugeneponomarev.dalmaqr.render.QrColor
+import io.github.eugeneponomarev.dalmaqr.render.QrModuleShape
+import io.github.eugeneponomarev.dalmaqr.render.QrStyle
+
+@Composable
+fun WebsiteQr() {
+    StyledQrCode(
+        content = "https://eugeneponomarev.github.io/dalma-qr/",
+        modifier = Modifier.size(240.dp),
+        style = QrStyle(
+            foreground = QrColor.fromHex("#143A5A"),
+            moduleShape = QrModuleShape.RoundedSquare,
+            moduleScale = 0.92,
+        ),
+    )
+}
 ```
+
+Run the app and scan the displayed code with a second device. It should open the Dalma QR website.
 
 ## Android XML logo backing
 

@@ -26,6 +26,11 @@ public class QrScanabilityMeasurements internal constructor(
     public val matrixModules: Int,
     public val errorCorrection: QrErrorCorrectionLevel,
     public val quietZoneModules: Int,
+    /**
+     * Physical grid pitch including any space around a styled module. Null without valid
+     * raster geometry. Compare before rounding, since Fit can yield a fractional pitch.
+     * A small pitch alone does not add a warning or prevent rendering of a valid grid.
+     */
     public val pixelsPerModule: Double?,
     public val minContrastRatio: Double?,
     public val contrastMargin: Double?,

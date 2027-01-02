@@ -12,7 +12,7 @@ const palette = {
   cyber: { foreground: "#0b1f3a", background: "#f5faff" },
 };
 
-export function createColorControls(document, refresh) {
+export function createColorControls(document, refresh, slide = refresh) {
   function control(id) {
     const picker = document.querySelector("#" + id);
     const hex = document.querySelector("#" + id + "-hex");
@@ -66,7 +66,10 @@ export function createColorControls(document, refresh) {
     };
   }
 
-  const opacity = percentControl(document, "foreground-opacity", refresh);
+  const opacity = percentControl(document, "foreground-opacity", refresh, () => {
+    if (opacity.percent() === 0) refresh();
+    else slide();
+  });
   const foreground = control("foreground");
   const background = control("background");
   function clear() {

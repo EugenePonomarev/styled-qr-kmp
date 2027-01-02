@@ -10,6 +10,8 @@ permissions:
 
 jobs:
   android-and-jvm:
+    outputs:
+      published_docs: ${{ steps.docs_version.outputs.published }}
     runs-on: ubuntu-24.04
     env:
       ROBOLECTRIC_REPO_URL: https://maven-central.storage-download.googleapis.com/maven2
@@ -133,6 +135,7 @@ jobs:
           test -f tools/gallery-generator/build/test-results/test/TEST-playground.generated.GeneratedPlaygroundKotlinTest.xml
           test -f dalma-qr-android-view/build/test-results/testDebugUnitTest/TEST-playground.generated.GeneratedViewXmlTest.xml
           find dalma-qr-compose/build -name GeneratedPlaygroundComposeKt.class -print -quit | grep -q .
+          python3 scripts/check-parity-results.py testDebugUnitTest
 
       - name: Upload generated Swift example
         uses: actions/upload-artifact@v7.0.2
@@ -145,6 +148,34 @@ jobs:
 
       - name: Verify packed Web package with TypeScript
         run: npm --prefix tests/web-typescript test
+
+      # The documentation examples reference a published release. Keep local
+      # consumer checks active while preparing a version that is not public yet.
+      - name: Check published quick start version
+        id: docs_version
+        env:
+          PUBLISHED_VERSION: "0.6.0"
+        run: |
+          version="$(awk -F= '/^VERSION_NAME=/{print $2}' gradle.properties)"
+          test -n "$version"
+          if [[ "$version" == "$PUBLISHED_VERSION" ]]; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Skipping published quick starts for $version. Update the examples and PUBLISHED_VERSION after publication."
+          fi
+
+      - name: Run README Kotlin example against Maven Central
+        if: steps.docs_version.outputs.published == 'true'
+        run: python3 scripts/check-readme-jvm.py
+
+      - name: Build Android View, XML and Compose examples against Maven Central
+        if: steps.docs_version.outputs.published == 'true'
+        run: python3 scripts/check-android-docs.py
+
+      - name: Verify JavaScript, TypeScript and recovery against npm
+        if: steps.docs_version.outputs.published == 'true'
+        run: python3 scripts/check-web-docs.py
 
       - name: Verify Maven publications used by JitPack
         env:
@@ -200,6 +231,7 @@ jobs:
             --no-configuration-cache \
             ":dalma-qr-core:${IOS_TEST_TASK}" \
             --stacktrace
+          python3 scripts/check-parity-results.py "$IOS_TEST_TASK"
 
       - name: Print iOS test failures
         if: failure()
@@ -312,6 +344,10 @@ jobs:
             -F "$simulator_slice" \
             -framework DalmaQR \
             -typecheck build/playground-swift/GeneratedPlayground.swift
+
+      - name: Type-check UIKit and SwiftUI docs against the released XCFramework
+        if: needs.android-and-jvm.outputs.published_docs == 'true'
+        run: bash scripts/check-ios-docs.sh
 
       - name: Upload iOS test reports
         if: always()

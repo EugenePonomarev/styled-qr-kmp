@@ -1,0 +1,94 @@
+# Dalma QR
+
+Every spot in its place.
+
+Create distinctive, scannable QR codes with custom shapes, gradients, logos and SVG or PNG export. No external runtime npm dependencies.
+
+[![Dalma QR](https://raw.githubusercontent.com/EugenePonomarev/dalma-qr/main/docs/assets/hero.png)](https://eugeneponomarev.github.io/dalma-qr/)
+
+[![npm](https://img.shields.io/npm/v/dalma-qr)](https://www.npmjs.com/package/dalma-qr) [![MIT](https://img.shields.io/github/license/EugenePonomarev/dalma-qr)](https://github.com/EugenePonomarev/dalma-qr/blob/main/LICENSE)
+
+[QR Builder](https://eugeneponomarev.github.io/dalma-qr/playground.html) · [Gallery](https://eugeneponomarev.github.io/dalma-qr/gallery.html) · [Web API](https://github.com/EugenePonomarev/dalma-qr/blob/main/docs/web.md)
+
+## Installation
+
+```bash
+npm install dalma-qr@{{VERSION_NAME}}
+```
+
+This package uses ES modules (ES2015 compilation target) and includes TypeScript declarations. SVG generation, encoding and prepared-matrix decoding work in Node.js; successful PNG rendering requires browser DOM and Canvas APIs. Minimum browser, Node.js and TypeScript versions have not been established.
+
+## JavaScript quick start
+
+Use an ES module (`.mjs` or an ESM application):
+
+```javascript
+import { StyledQrOptions, renderStyledQrSvg } from "dalma-qr";
+
+const options = new StyledQrOptions();
+options.themeId = "fintech";
+options.errorCorrection = "H";
+const result = renderStyledQrSvg("https://eugeneponomarev.github.io/dalma-qr/", options);
+if (!result.isSuccess || result.svg == null) {
+  throw new Error(result.error?.message ?? "No SVG generated");
+}
+console.log(result.svg);
+```
+
+## TypeScript quick start
+
+```typescript
+import { StyledQrOptions, StyledQrGradientOptions, renderStyledQrSvg } from "dalma-qr";
+import type { StyledQrSvgResult } from "dalma-qr";
+
+const options = new StyledQrOptions();
+options.themeId = "fintech";
+options.backgroundHex = "#FFFFFF";
+options.foregroundGradient = new StyledQrGradientOptions("#075985", "#6D28D9");
+options.moduleShape = "rounded-square";
+const result: StyledQrSvgResult = renderStyledQrSvg("https://eugeneponomarev.github.io/dalma-qr/", options);
+if (!result.isSuccess || result.svg == null) {
+  throw new Error(result.error?.message ?? "No SVG generated");
+}
+console.log(result.svg);
+```
+
+In a browser, assign the SVG to an image source using a `data:image/svg+xml;charset=utf-8,` prefix followed by `encodeURIComponent(result.svg)`.
+
+## Styling and export
+
+Choose from seven themes: Aurora, Fintech, Minimal, Neon, Wedding, Coffee and Cyber. Override module shapes, scale, colors, gradients, quiet zone and finder patterns independently.
+
+Use `StyledQrLogoOptions` and `StyledQrOptions.logoDataUri` to add a logo. Use `renderStyledQrSvgForExport` for explicit SVG dimensions and `renderStyledQrPng` for asynchronous browser PNG export. Both accept `StyledQrExportOptions`, including the `integer-modules` size mode.
+
+See the [Web API](https://github.com/EugenePonomarev/dalma-qr/blob/main/docs/web.md) and [output parity examples](https://github.com/EugenePonomarev/dalma-qr/blob/main/docs/parity.md).
+
+## Scanability
+
+```typescript
+import { StyledQrScanabilityOptions, StyledQrExportOptions, analyzeStyledQrScanability } from "dalma-qr";
+
+const options = new StyledQrScanabilityOptions();
+options.style.themeId = "fintech";
+options.output = new StyledQrExportOptions(512, "integer-modules");
+const result = analyzeStyledQrScanability("https://eugeneponomarev.github.io/dalma-qr/", options);
+if (!result.isSuccess || result.report == null) {
+  throw new Error(result.error?.message ?? "No scanability report");
+}
+console.log(result.report.measurements.pixelsPerModule, result.report.warnings);
+```
+
+The analyzer reports configuration errors, warnings, contrast, module size and logo correction-budget measurements. These checks do not guarantee optical readability. Test exported images on target devices. Matrix decoding is not camera or image scanning.
+
+## Documentation
+
+- [Getting started](https://eugeneponomarev.github.io/dalma-qr/getting-started.html)
+- [Web and TypeScript](https://github.com/EugenePonomarev/dalma-qr/blob/main/docs/web.md)
+- [Styling](https://github.com/EugenePonomarev/dalma-qr/blob/main/docs/styling.md)
+- [Scanability and logo safety](https://github.com/EugenePonomarev/dalma-qr/blob/main/docs/scanability.md)
+- [Migration guide](https://github.com/EugenePonomarev/dalma-qr/blob/main/docs/migration.md)
+- [Android, iOS and JVM](https://github.com/EugenePonomarev/dalma-qr)
+
+## License
+
+[MIT](https://github.com/EugenePonomarev/dalma-qr/blob/main/LICENSE).

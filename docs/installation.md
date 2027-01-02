@@ -2,6 +2,20 @@
 
 > Part of the [Dalma QR documentation](../README.md). Related: [Android](android.md) · [iOS](ios.md) · [Web](web.md).
 
+## Platform requirements
+
+| Platform | Requirements |
+| --- | --- |
+| Android (Core, View, Compose) | minSdk 26 (Android 8.0); Java 17 bytecode |
+| Kotlin/JVM | Java 17 or newer |
+| iOS | CocoaPods deployment target iOS 13.0 |
+| Web | ES modules, ES2015 compilation target; browser DOM APIs for browser examples and PNG export |
+| TypeScript | Bundled `.d.mts` declarations |
+
+### Reference build configuration
+
+The repository uses Kotlin 2.2.20, Android Gradle Plugin 8.12.3, compileSdk 36, Java 17 and Compose BOM 2025.09.01. The Maven consumer fixtures use Kotlin 2.2.20 and AGP 8.12.3. These are reference versions, not independently established minimum consumer versions. The minimum supported Node.js, browser, Kotlin and Compose versions have not been established by a compatibility matrix. The iOS deployment target above is declared in the podspec; consult the framework metadata for direct XCFramework integration.
+
 ## Android and JVM
 
 The 0.6.0 examples use the new Dalma QR names. See the [migration guide](migration.md) for older projects. Choose one distribution channel for all modules.

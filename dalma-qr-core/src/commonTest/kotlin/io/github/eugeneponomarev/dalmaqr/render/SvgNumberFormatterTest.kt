@@ -9,6 +9,24 @@ import kotlin.test.assertTrue
 class SvgNumberFormatterTest {
 
     @Test
+    fun preservesCanonicalDecimalsAcrossScaledIntBoundary() {
+        val cases = listOf(
+            0.0000005 to "0.000001",
+            1.0000101 to "1.00001",
+            9.9999996 to "10",
+            2147.4836466 to "2147.483647",
+            2147.483647 to "2147.483647",
+            2147.4836476 to "2147.483648",
+            2147.483648 to "2147.483648",
+            4096.000001 to "4096.000001",
+        )
+        for ((value, expected) in cases) {
+            assertEquals(expected, value.toSvgNumber())
+            assertEquals("-$expected", (-value).toSvgNumber())
+        }
+    }
+
+    @Test
     fun normalizesZeroAndSerializesIntegersWithoutDecimalSuffixes() {
         assertEquals("0", 0.0.toSvgNumber())
         assertEquals("0", (-0.0).toSvgNumber())
