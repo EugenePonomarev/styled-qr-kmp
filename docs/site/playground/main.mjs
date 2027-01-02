@@ -337,7 +337,21 @@ export function initPlayground(document, analyze = web.analyzeStyledQrScanabilit
   }
 
   content.addEventListener("input", onContentInput);
-  theme.addEventListener("change", updatePreview);
+  theme.addEventListener("change", event => {
+    // Only a deliberate preset selection replaces visual overrides.
+    if (event?.detail === "apply-theme") {
+      for (const name of ["shape", "patterns", "finder-outer", "finder-center"]) {
+        document.querySelector('input[name="' + name + '"][value=""]').checked = true;
+      }
+      for (const id of ["finder-outer-custom", "finder-center-custom"]) {
+        document.getElementById(id).checked = false;
+      }
+      document.getElementById("solid-mode").checked = true;
+      modules.restore({ ...modules.snapshot(), scale: null, radius: null });
+      colorControls.restore({ fg: null, bg: null, opacity: null });
+    }
+    updatePreview();
+  });
   shapeGroup.addEventListener("change", updatePreview);
   eccGroup.addEventListener("change", updatePreview);
   const minVersion = document.getElementById("min-version");
@@ -406,8 +420,9 @@ export function initStudioControls(document) {
     image.src = new URL(`theme-${option.value}.svg`, assets);
     button.append(image, option.text);
     button.addEventListener("click", () => {
+      if (theme.value === option.value) return;
       theme.value = option.value;
-      theme.dispatchEvent(new Event("change"));
+      theme.dispatchEvent(new CustomEvent("change", { detail: "apply-theme" }));
     });
     presets.append(button);
   }
